@@ -1,0 +1,36 @@
+# Rust / 构建产物
+target/
+*.pdb
+*.ilk
+*.exp
+
+# 前端依赖与 nsh 缓存
+node_modules/
+.nsh/
+.nsh.lock
+
+# 安装器与二进制
+dist/
+*.exe
+*.msi
+*.zip
+*.apk
+*.nupkg
+
+# 运行数据与模型
+data/
+archive/
+tools/models/
+*.db
+*.db-wal
+*.db-shm
+*.webm
+*.mp4
+*.wav
+
+# 本地环境
+.env
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
