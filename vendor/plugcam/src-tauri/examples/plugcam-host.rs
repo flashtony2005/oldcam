@@ -49,6 +49,14 @@ usage: plugcam-host [options]
   --mic                  send the phone microphone into the virtual audio cable
   --mic-device ID        which cable to render into (default: preferred one)
   --list-mics            list the virtual audio cables and exit
+  --torch                start with the torch on
+  --high-speed           allow a Camera2 high-speed session (smoother, worse colors)
+  --color B,C,S,W        picture adjust on the PC: brightness/contrast/saturation/warmth (-100..100)
+  --crop L,R,T,B         cut off each side of the picture, percent 0..45
+  --pause                show the last frame instead of the live picture
+  --keep-last-frame      hold the last frame when the phone goes away
+  --mic-gain PERCENT     virtual microphone gain (default 100)
+  --mic-source SRC       auto|mic|voice|unprocessed (default auto)
   --run-seconds N        stop automatically after N seconds
   --stop-on-eof          stop when stdin closes (parent process died)
   --verbose              debug logging
@@ -72,6 +80,15 @@ struct Args {
     mic: bool,
     mic_device: Option<String>,
     list_mics: bool,
+    /// 手电筒 / 高帧率采集 / 画质 / 裁切 / 暂停 / 保留最后一帧 / 麦克风增益与来源
+    torch: bool,
+    high_speed: bool,
+    color: (i8, i8, i8, i8),
+    crop: (u16, u16, u16, u16),
+    pause: bool,
+    keep_last_frame: bool,
+    mic_gain: u16,
+    mic_source: MicSource,
 }
 
 fn parse_size(s: &str) -> Result<(u32, u32), String> {
@@ -80,6 +97,42 @@ fn parse_size(s: &str) -> Result<(u32, u32), String> {
         w.trim().parse().map_err(|_| format!("bad width in {s}"))?,
         h.trim().parse().map_err(|_| format!("bad height in {s}"))?,
     ))
+}
+
+fn parse_quad_i8(s: &str) -> Result<(i8, i8, i8, i8), String> {
+    let parts: Vec<i8> = s
+        .split(',')
+        .map(|p| p.trim().parse::<i8>().map_err(|_| format!("expected 4 numbers in {s}")))
+        .collect::<Result<_, _>>()?;
+    match parts.as_slice() {
+        [a, b, c, d] => Ok((*a, *b, *c, *d)),
+        _ => Err(format!("expected 4 comma separated numbers, got {s}")),
+    }
+}
+
+fn parse_quad_u16(s: &str) -> Result<(u16, u16, u16, u16), String> {
+    let parts: Vec<u16> = s
+        .split(',')
+        .map(|p| p.trim().parse::<u16>().map_err(|_| format!("expected 4 numbers in {s}")))
+        .collect::<Result<_, _>>()?;
+    match parts.as_slice() {
+        [a, b, c, d] => Ok((*a, *b, *c, *d)),
+        _ => Err(format!("expected 4 comma separated numbers, got {s}")),
+    }
+}
+
+/// 百分比裁切（0..45）→ Crop 的 basis points（10000 = 100%）。
+fn crop_from_percent(t: (u16, u16, u16, u16)) -> plugcam::frame::Crop {
+    plugcam::frame::Crop {
+        left: t.0.saturating_mul(100),
+        right: t.1.saturating_mul(100),
+        top: t.2.saturating_mul(100),
+        bottom: t.3.saturating_mul(100),
+    }
+}
+
+fn color_from_quad(t: (i8, i8, i8, i8)) -> plugcam::frame::ColorAdjust {
+    plugcam::frame::ColorAdjust { brightness: t.0, contrast: t.1, saturation: t.2, warmth: t.3 }
 }
 
 fn parse_args() -> Result<Args, String> {
@@ -99,6 +152,14 @@ fn parse_args() -> Result<Args, String> {
         mic: false,
         mic_device: None,
         list_mics: false,
+        torch: false,
+        high_speed: false,
+        color: (0, 0, 0, 0),
+        crop: (0, 0, 0, 0),
+        pause: false,
+        keep_last_frame: false,
+        mic_gain: 100,
+        mic_source: MicSource::Auto,
     };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
@@ -108,6 +169,23 @@ fn parse_args() -> Result<Args, String> {
             "--list-mics" => a.list_mics = true,
             "--mic" => a.mic = true,
             "--mic-device" => a.mic_device = Some(value()?),
+            "--torch" => a.torch = true,
+            "--high-speed" => a.high_speed = true,
+            "--pause" => a.pause = true,
+            "--keep-last-frame" => a.keep_last_frame = true,
+            "--color" => a.color = parse_quad_i8(&value()?)?,
+            "--crop" => a.crop = parse_quad_u16(&value()?)?,
+            "--mic-gain" => a.mic_gain = value()?.parse().map_err(|_| "--mic-gain needs a number".to_string())?,
+            "--mic-source" => {
+                let v = value()?;
+                a.mic_source = match v.as_str() {
+                    "auto" => MicSource::Auto,
+                    "mic" => MicSource::Mic,
+                    "voice" | "voice-recognition" => MicSource::VoiceRecognition,
+                    "unprocessed" => MicSource::Unprocessed,
+                    other => return Err(format!("unknown mic source {other}")),
+                };
+            }
             "--serial" => a.serial = Some(value()?),
             "--camera-id" => a.camera.camera_id = Some(value()?),
             "--facing" => {
@@ -213,6 +291,10 @@ fn run(args: Args) -> Result<u8, String> {
     }
 
     let size = args.camera.size.unwrap_or((1280, 720));
+    // 手电筒 / 高帧率采集在采集前就定好（运行时还能用 stdin 改手电）
+    let mut camera = args.camera.clone();
+    camera.torch = args.torch;
+    camera.high_speed = args.high_speed;
     let vcam = if args.no_vcam {
         None
     } else {
@@ -262,6 +344,7 @@ fn run(args: Args) -> Result<u8, String> {
             } else {
                 let id = chosen.as_ref().map(|d| d.id.clone());
                 let bus = AudioBus::new(MeterSlot::new());
+                bus.set_gain(args.mic_gain);
                 match VirtualMic::open(id.as_deref(), bus.clone()) {
                     Ok(mic) => {
                         println!(
@@ -272,7 +355,7 @@ fn run(args: Args) -> Result<u8, String> {
                         );
                         _mic_guard = Some(mic);
                         Some(PipelineMic {
-                            source: MicSource::Auto,
+                            source: args.mic_source,
                             bus,
                             on_audio: Arc::new(|_: plugcam::pipeline::AudioStatus| {}),
                         })
@@ -288,24 +371,32 @@ fn run(args: Args) -> Result<u8, String> {
         None
     };
 
+    // 变焦真实值从 pipeline 回读，stdin 里 `+`/`-` 之后打印出来，控制台就能显示倍数
+    let zoom_now = Arc::new(std::sync::Mutex::new(1.0f32));
+    let zoom_cb = zoom_now.clone();
     let pipeline = Pipeline::start(
         PipelineConfig {
             adb,
             server_file,
             serial: args.serial.clone(),
             expected_hw: Default::default(),
-            params: Some(args.camera.clone()),
-            manual_bitrate: args.camera.bit_rate,
+            params: Some(camera.clone()),
+            manual_bitrate: camera.bit_rate,
             mic,
-            keep_last_frame: false,
-            video_paused: false,
+            keep_last_frame: args.keep_last_frame,
+            video_paused: args.pause,
             mirror: args.mirror,
             rotation: args.rotate,
-            color: Default::default(),
-            crop: Default::default(),
+            color: color_from_quad(args.color),
+            crop: crop_from_percent(args.crop),
             dump: args.dump.as_ref().map(std::path::PathBuf::from),
             preview: preview.clone(),
-            on_zoom: None,
+            on_zoom: Some(Arc::new(move |z: f32| {
+                if let Ok(mut g) = zoom_cb.lock() {
+                    *g = z;
+                }
+                println!("event: zoom {z:.2}");
+            })),
             on_serial: None,
             wanted: None,
         },
@@ -363,9 +454,17 @@ fn run(args: Args) -> Result<u8, String> {
     });
 
     let deadline = args.run_seconds.map(|s| Instant::now() + Duration::from_secs(s));
-    let mut torch = args.camera.torch;
+    let mut torch = camera.torch;
     let mut mirror = args.mirror;
-    let mut rotation = 0u16;
+    let mut rotation = args.rotate;
+    let mut paused = args.pause;
+    let mut color = args.color;
+    let mut crop = args.crop;
+
+    /// 命令切词：`color 10,-5,0,20` 或 `pause 1`
+    fn words(cmd: &str) -> Vec<&str> {
+        cmd.split_whitespace().collect()
+    }
 
     while !stop.load(Ordering::Relaxed) {
         if let Some(d) = deadline {
@@ -375,31 +474,87 @@ fn run(args: Args) -> Result<u8, String> {
         }
         match rx.recv_timeout(Duration::from_millis(150)) {
             Ok(cmd) => {
-                let r = match cmd.as_str() {
-                    "t" => {
+                let parts = words(&cmd);
+                let r = match parts.as_slice() {
+                    ["t"] | ["torch"] => {
                         torch = !torch;
                         pipeline.send_control(ControlMessage::SetTorch(torch))
                     }
-                    "+" => pipeline.send_control(ControlMessage::ZoomIn),
-                    "-" => pipeline.send_control(ControlMessage::ZoomOut),
-                    "m" => {
+                    ["torch", on] => {
+                        torch = *on != "0";
+                        pipeline.send_control(ControlMessage::SetTorch(torch))
+                    }
+                    ["+"] | ["zoomin"] => pipeline.send_control(ControlMessage::ZoomIn),
+                    ["-"] | ["zoomout"] => pipeline.send_control(ControlMessage::ZoomOut),
+                    ["m"] => {
                         mirror = !mirror;
                         pipeline.set_mirror(mirror);
                         Ok(())
                     }
-                    "r" => {
+                    ["mirror", on] => {
+                        mirror = *on != "0";
+                        pipeline.set_mirror(mirror);
+                        Ok(())
+                    }
+                    ["r"] => {
                         rotation = (rotation + 90) % 360;
                         pipeline.set_rotation(rotation);
                         Ok(())
                     }
-                    other => {
+                    ["rotate", deg] => match deg.parse::<u16>() {
+                        Ok(d) if matches!(d, 0 | 90 | 180 | 270) => {
+                            rotation = d;
+                            pipeline.set_rotation(d);
+                            Ok(())
+                        }
+                        _ => Err(std::io::Error::other(format!("rotate needs 0/90/180/270, got {deg}"))),
+                    },
+                    ["p"] | ["pause"] => {
+                        paused = !paused;
+                        pipeline.set_video_paused(paused);
+                        Ok(())
+                    }
+                    ["pause", on] => {
+                        paused = *on != "0";
+                        pipeline.set_video_paused(paused);
+                        Ok(())
+                    }
+                    ["color", v @ ..] if v.len() == 1 => match parse_quad_i8(v[0]) {
+                        Ok(c4) => {
+                            color = c4;
+                            pipeline.set_color(color_from_quad(c4));
+                            Ok(())
+                        }
+                        Err(e) => Err(std::io::Error::other(e)),
+                    },
+                    ["crop", v @ ..] if v.len() == 1 => match parse_quad_u16(v[0]) {
+                        Ok(c4) => {
+                            crop = c4;
+                            pipeline.set_crop(crop_from_percent(c4));
+                            Ok(())
+                        }
+                        Err(e) => Err(std::io::Error::other(e)),
+                    },
+                    [other, ..] => {
                         println!("event: unknown-command {other}");
                         Ok(())
                     }
+                    [] => Ok(()),
                 };
                 if let Err(e) = r {
                     println!("event: warn {e}");
                 }
+                // 回显当前状态，pc-server 直接转给控制台
+                println!(
+                    "event: state torch={} mirror={} rotate={} pause={} color={},{},{},{} crop={},{},{},{} zoom={:.2}",
+                    torch as u8,
+                    mirror as u8,
+                    rotation,
+                    paused as u8,
+                    color.0, color.1, color.2, color.3,
+                    crop.0, crop.1, crop.2, crop.3,
+                    zoom_now.lock().map(|z| *z).unwrap_or(1.0)
+                );
             }
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => break,

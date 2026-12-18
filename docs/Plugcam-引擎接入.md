@@ -61,3 +61,54 @@ plugcam-host.exe --serial <sn> --facing back|front --size 1280x720 --fps 30
 - 摄像头录像暂不含手机麦克风（Plugcam 的 mic 走 `PipelineMic` → 虚拟麦克风，没有落盘接口）。要带声音目前用「手机屏幕」录像。
 - 「视频特效」页仍按桌面窗口抓帧，等接虚拟摄像头时一起改。
 - 掉帧：MI 8 在 1280×720 实测约 23～25fps（标称 30），1080p 更吃力。
+
+
+## 画面与音质档位（1:1 上游 Settings）+ 运行时命令（2026-12-18）
+
+宿主新增参数（全部对应上游 `Settings`）：`--torch`（开局亮手电）、`--high-speed`（Camera2 高速会话）、
+`--color B,C,S,W`（亮度/对比度/饱和度/暖度 −100…100）、`--crop L,R,T,B`（四边百分比 0…45，内部换算成 10000 基点）、
+`--pause`（定格最后一帧）、`--keep-last-frame`（掉线保留最后帧）、`--mic-gain PERCENT`、`--mic-source auto|mic|voice|unprocessed`。
+
+运行时命令（写进宿主 stdin，`POST /camera/cmd {"cmd":"…"}` 转发；每条执行完宿主回吐一行状态）：
+
+| 命令 | 作用 |
+| --- | --- |
+| `t` / `torch 0\|1` | 手电筒切换 / 置位 |
+| `+` / `-` | 变焦 +1 档 / −1 档（上游协议只有相对步进，没有绝对倍率） |
+| `m` / `mirror 0\|1` | 水平镜像 |
+| `r` / `rotate 0\|90\|180\|270` | PC 侧旋转 |
+| `p` / `pause 0\|1` | 定格画面 |
+| `color B,C,S,W` | 画质四参数 |
+| `crop L,R,T,B` | 四边裁切（百分比） |
+
+状态回吐：`event: state torch=… mirror=… rotate=… pause=… color=…, …, … crop=… zoom=…`，
+`GET /camera/status` 读宿主日志最后一条 state 并解析成 JSON（`state.zoom` 是真实倍率，来自 `PipelineConfig.on_zoom`）。
+
+`POST /camera/start` 的 body 现在就是一份完整的 Plugcam 设置（老字段名不变，向后兼容）：
+
+```json
+{"facing":"front","size":"1280x720","fps":30,"mic":true,"torch":false,"high_speed":false,
+ "mirror":true,"rotate":270,"color":[10,-5,0,20],"crop":[5,5,0,0],"pause":false,
+ "keep_last_frame":true,"bitrate_mbps":4,"codec":"h264","vcam_size":"1280x720",
+ "mic_gain":120,"mic_source":"auto"}
+```
+
+摄像头录像（`POST /video/start` `kind=camera`）可以带同结构的 `cam` 对象，画质/裁切/手电/码率/编码/增益一并生效。
+
+实测（2026-12-18 21:39，MI 8 前摄 1280×720）：`/camera/start` 494ms 返回，宿主命令行确认带
+`--mirror --color 10,-5,0,15 --crop 5,5,0,0 --keep-last-frame --mic`；两次 `+` 后 `zoom` 从 1.13 → 1.20，
+`t` 后 `torch=1`，`color 0,10,0,-20` 后状态行同步；`GET /camera/frame` 41 KB JPEG 正常。
+
+## Wi-Fi 连接（无线调试）
+
+`wifi.rs`（对齐上游 `wifi.rs` 的 `switch_from_cable` / `pair` / `disconnect`）：
+
+- `GET /wifi/status` → `{mode: usb|wifi, serial, wlanIp, target: "<ip>:5555>"}`；`wlanIp` 依次试 `ip` / `ifconfig wlan0` / `getprop dhcp.wlan0.ipaddress`（LineageOS 没有 `ip` 命令）。
+- `POST /wifi/pair {"address":"192.168.1.20:37123","code":"123456"}` → `adb pair`（手机「无线调试 → 使用配对码配对设备」里的那两行）。
+- `POST /wifi/enable` → `adb tcpip 5555` + 轮询 `adb connect ip:5555`，返回可用的 Wi-Fi 序列号。
+- `POST /wifi/disconnect` → `adb disconnect` + `adb usb`。
+- `GET /wifi/devices` → 已连着的 `ip:port` 设备。
+
+**和上游的差异（要写清）**：Plugcam 的二维码配对依赖它在 PC 侧注册 mDNS 配对服务（手机扫码后反连 PC），
+我们没实现那套 mdns server，所以配对改成「人读码填到控制台」；效果等价，少一步扫码。
+另外切到 Wi-Fi 后 `--serial` 要换成 `ip:5555` 再重启 pc-server（pc-server 所有 adb 调用都绑 `-s`）。
