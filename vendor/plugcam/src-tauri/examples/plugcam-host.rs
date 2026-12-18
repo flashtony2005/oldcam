@@ -21,10 +21,13 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use plugcam::adb::Adb;
-use plugcam::pipeline::{Pipeline, PipelineConfig};
+use plugcam::audio::{AudioBus, MeterSlot};
+use plugcam::pipeline::{Pipeline, PipelineConfig, PipelineMic};
 use plugcam::scrcpy::protocol::ControlMessage;
-use plugcam::scrcpy::server::{self, CameraParams, Facing};
+use plugcam::scrcpy::server::{self, CameraParams, Facing, MicSource};
+use plugcam::preview::{PreviewEncoder, PreviewSlot};
 use plugcam::vcam::VirtualCamera;
+use plugcam::vmic::{self, VirtualMic};
 
 const USAGE: &str = "\
 usage: plugcam-host [options]
@@ -42,6 +45,10 @@ usage: plugcam-host [options]
   --vcam-size WxH        virtual camera size (default: same as --size)
   --no-vcam              do not create the virtual camera (pure recording)
   --dump FILE            write the raw video stream (feed to ffmpeg -i)
+  --preview-file FILE    keep writing the latest frame as JPEG here (live preview)
+  --mic                  send the phone microphone into the virtual audio cable
+  --mic-device ID        which cable to render into (default: preferred one)
+  --list-mics            list the virtual audio cables and exit
   --run-seconds N        stop automatically after N seconds
   --stop-on-eof          stop when stdin closes (parent process died)
   --verbose              debug logging
@@ -56,9 +63,15 @@ struct Args {
     rotate: u16,
     no_vcam: bool,
     dump: Option<String>,
+    /// 每次写最新一帧 JPEG 到这个路径（实时预览）
+    preview_file: Option<String>,
     run_seconds: Option<u64>,
     stop_on_eof: bool,
     verbose: bool,
+    /// 把手机麦克风灌进虚拟声卡（VB-Cable），会议软件就能选它当麦克风
+    mic: bool,
+    mic_device: Option<String>,
+    list_mics: bool,
 }
 
 fn parse_size(s: &str) -> Result<(u32, u32), String> {
@@ -79,15 +92,22 @@ fn parse_args() -> Result<Args, String> {
         rotate: 0,
         no_vcam: false,
         dump: None,
+        preview_file: None,
         run_seconds: None,
         stop_on_eof: false,
         verbose: false,
+        mic: false,
+        mic_device: None,
+        list_mics: false,
     };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
         let mut value = || it.next().ok_or_else(|| format!("{flag} needs a value"));
         match flag.as_str() {
             "--list" => a.list = true,
+            "--list-mics" => a.list_mics = true,
+            "--mic" => a.mic = true,
+            "--mic-device" => a.mic_device = Some(value()?),
             "--serial" => a.serial = Some(value()?),
             "--camera-id" => a.camera.camera_id = Some(value()?),
             "--facing" => {
@@ -134,6 +154,7 @@ fn parse_args() -> Result<Args, String> {
             "--vcam-size" => a.vcam_size = Some(parse_size(&value()?)?),
             "--no-vcam" => a.no_vcam = true,
             "--dump" => a.dump = Some(value()?),
+            "--preview-file" => a.preview_file = Some(value()?),
             "--run-seconds" => a.run_seconds = Some(value()?.parse().map_err(|_| "bad --run-seconds")?),
             "--stop-on-eof" => a.stop_on_eof = true,
             "--verbose" => a.verbose = true,
@@ -167,6 +188,17 @@ fn main() -> ExitCode {
 }
 
 fn run(args: Args) -> Result<u8, String> {
+    if args.list_mics {
+        if !vmic::supported() {
+            println!("event: 本平台不支持虚拟麦克风");
+            return Ok(0);
+        }
+        for d in vmic::devices() {
+            println!("mic\t{}\t{}\t{:?}", d.id, d.name, d.kind);
+        }
+        return Ok(0);
+    }
+
     let adb = Adb::locate().map_err(|e| e.to_string())?;
     let server_file = server::server_file().map_err(|e| e.to_string())?;
 
@@ -198,6 +230,64 @@ fn run(args: Args) -> Result<u8, String> {
         println!("event: dump {d}");
     }
 
+    // 「预览」：和 Plugcam GUI 用同一套 PreviewSlot —— pipeline 每帧把画面丢进来，
+    // 这里再缩放到 960 宽、编码成 JPEG 写到 --preview-file，交给 pc-server 的 /camera/frame 分发。
+    let preview = args.preview_file.as_ref().map(|_| {
+        let slot = Arc::new(PreviewSlot::default());
+        slot.set_enabled(true);
+        slot
+    });
+    if let Some(p) = &args.preview_file {
+        println!("event: preview {p}");
+    }
+    let preview_done = Arc::new(AtomicBool::new(false));
+
+    // 「手机麦克风 → 虚拟麦克风」：和 Plugcam GUI 同一条链路 —— 手机侧的 mic 流进 AudioBus，
+    // VirtualMic 再把 AudioBus 渲染进虚拟声卡（VB-Cable 的 CABLE Input）。会议/录音软件那边
+    // 选「CABLE Output」就能听到手机麦克风。
+    let mut _mic_guard: Option<VirtualMic> = None;
+    let mic = if args.mic {
+        if !vmic::supported() {
+            println!("event: warn 本平台不支持虚拟麦克风，忽略 --mic");
+            None
+        } else {
+            let devs = vmic::devices();
+            let chosen = match &args.mic_device {
+                Some(id) => devs.iter().find(|d| &d.id == id).cloned(),
+                None => vmic::preferred(&devs).cloned(),
+            };
+            if chosen.is_none() {
+                println!("event: warn 没找到虚拟声卡（装一次 VB-Cable 即可），手机麦克风不可用");
+                None
+            } else {
+                let id = chosen.as_ref().map(|d| d.id.clone());
+                let bus = AudioBus::new(MeterSlot::new());
+                match VirtualMic::open(id.as_deref(), bus.clone()) {
+                    Ok(mic) => {
+                        println!(
+                            "event: mic {} backend={:?} latency={:.0}ms",
+                            mic.device().name,
+                            mic.backend(),
+                            mic.latency_ms()
+                        );
+                        _mic_guard = Some(mic);
+                        Some(PipelineMic {
+                            source: MicSource::Auto,
+                            bus,
+                            on_audio: Arc::new(|_: plugcam::pipeline::AudioStatus| {}),
+                        })
+                    }
+                    Err(err) => {
+                        println!("event: warn 虚拟麦克风打开失败: {err}");
+                        None
+                    }
+                }
+            }
+        }
+    } else {
+        None
+    };
+
     let pipeline = Pipeline::start(
         PipelineConfig {
             adb,
@@ -206,7 +296,7 @@ fn run(args: Args) -> Result<u8, String> {
             expected_hw: Default::default(),
             params: Some(args.camera.clone()),
             manual_bitrate: args.camera.bit_rate,
-            mic: None,
+            mic,
             keep_last_frame: false,
             video_paused: false,
             mirror: args.mirror,
@@ -214,7 +304,7 @@ fn run(args: Args) -> Result<u8, String> {
             color: Default::default(),
             crop: Default::default(),
             dump: args.dump.as_ref().map(std::path::PathBuf::from),
-            preview: None,
+            preview: preview.clone(),
             on_zoom: None,
             on_serial: None,
             wanted: None,
@@ -223,6 +313,26 @@ fn run(args: Args) -> Result<u8, String> {
         |_| {},
     );
     println!("event: running {}x{} @{}fps", size.0, size.1, args.camera.fps);
+
+    // 预览写盘线程：take 拿最新一帧（落不到 40fps 的重复帧会被 slot 丢掉），编码后原子替换文件。
+    if let (Some(slot), Some(path)) = (preview.clone(), args.preview_file.clone()) {
+        let done = preview_done.clone();
+        std::thread::spawn(move || {
+            // 预览只给控制台看个大概，480 宽足够（更小 = 编码快、网络轻，控制台不卡）
+            let mut encoder = PreviewEncoder::new(480);
+            let mut buf: Vec<u8> = Vec::new();
+            let target = std::path::PathBuf::from(&path);
+            while !done.load(Ordering::Relaxed) {
+                let frame = slot.take(&mut buf, || encoder.release());
+                let Some((w, h, _gen)) = frame else { break };
+                let Ok(jpeg) = encoder.encode(&buf, w, h) else { continue };
+                let tmp = target.with_extension("jpg.tmp");
+                if std::fs::write(&tmp, &jpeg).is_ok() {
+                    let _ = std::fs::rename(&tmp, &target);
+                }
+            }
+        });
+    }
 
     // stdin reader thread: turns lines into commands, closing stdin into a stop.
     let stop = Arc::new(AtomicBool::new(false));
@@ -296,9 +406,20 @@ fn run(args: Args) -> Result<u8, String> {
         }
     }
     pipeline.stop();
+    preview_done.store(true, Ordering::Relaxed);
+    if let Some(p) = &preview {
+        p.release();
+    }
+    if let Some(f) = &args.preview_file {
+        let _ = std::fs::remove_file(f);
+    }
     println!("event: stopped");
     Ok(0)
 }
+
+
+
+
 
 
 

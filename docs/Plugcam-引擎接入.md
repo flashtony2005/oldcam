@@ -46,6 +46,16 @@ plugcam-host.exe --serial <sn> --facing back|front --size 1280x720 --fps 30
 - 前摄 `--rotate 270` 摆正、镜像自然；`--rotate 0/90` 分别是侧倒与上下颠倒，证明必须走 PC 端旋转。
 - 录像 15.7 秒 → mp4 15.77 秒 / 390 帧 / 24.7fps，与真实时长一致（`rec-frame.jpg` 为抽帧）。
 
+## 手机麦克风（虚拟麦克风，vmic）
+
+和 Plugcam GUI 完全同一条链路：宿主建 `AudioBus` + `VirtualMic`，手机侧的 mic 流（`audio_source=mic-camcorder`）进总线，再由 WASAPI 渲染进虚拟声卡的**播放端** `CABLE Input (VB-Audio Virtual Cable)`；会议软件那边选它的**录音端** `CABLE Output (VB-Audio Virtual Cable)` 就是手机麦克风。
+
+- 宿主参数：`--mic` 打开（`--mic-device <id>` 指定声卡，`--list-mics` 列出可用声卡）；起来后打印 `event: mic <名字> backend=Wasapi latency=..ms`。
+- 控制台：`GET /mic/info` 返回可用性与录音端名字；`POST /camera/start` 默认 `mic:true`（`{"mic":false}` 只出画面）。
+- 摄像头录像（`POST /video/start` `kind=camera`，`audio` 缺省 true）：宿主带 `--mic`，pc-server 另起 ffmpeg 从 `CABLE Output` 抓 s16le 裸 PCM，停止后与画面一起封装成带 AAC 音轨的 mp4（`-shortest` 收尾）。裸 PCM 无文件尾，进程被 kill 也不会损坏。
+- 实测（2026-12-18，MI 8 前摄 640×480）：`/mic/info` available=true；摄像头会话期间从 CABLE Output 录 5s，mean −60.5 dB / max −47.6 dB（对照组不开 `--mic` 为 −91 dB 数字静音）；录像产物 `20261218-212615-camera.mp4` 480×640 / 16.99s / 22.66fps，含 `Audio: aac 48000 Hz stereo 127 kb/s`，音量 −61.4/−46.8 dB。
+- 依赖：系统需装 VB-Audio Virtual Cable（本机已装；`vmic::install()` 的自动安装未接进宿主）。
+
 ## 已知缺口
 
 - 摄像头录像暂不含手机麦克风（Plugcam 的 mic 走 `PipelineMic` → 虚拟麦克风，没有落盘接口）。要带声音目前用「手机屏幕」录像。
