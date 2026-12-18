@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Android как веб-камера и микрофон для ПК (бесплатно) | Plugcam</title>
+<meta name="description" content="Лёгкое Rust-приложение (GUI) для Windows и Linux: Android как веб-камера и микрофон по USB/Wi-Fi. Бесплатная альтернатива DroidCam, Iriun и WO Mic без APK.">
+<link rel="canonical" href="https://qwinty.github.io/plugcam/ru/">
+<link rel="alternate" hreflang="en" href="https://qwinty.github.io/plugcam/">
+<link rel="alternate" hreflang="ru" href="https://qwinty.github.io/plugcam/ru/">
+<link rel="alternate" hreflang="de" href="https://qwinty.github.io/plugcam/de/">
+<link rel="alternate" hreflang="es" href="https://qwinty.github.io/plugcam/es/">
+<link rel="alternate" hreflang="fr" href="https://qwinty.github.io/plugcam/fr/">
+<link rel="alternate" hreflang="pt-BR" href="https://qwinty.github.io/plugcam/pt-br/">
+<link rel="alternate" hreflang="ja" href="https://qwinty.github.io/plugcam/ja/">
+<link rel="alternate" hreflang="zh-Hans" href="https://qwinty.github.io/plugcam/zh-cn/">
+<link rel="alternate" hreflang="id" href="https://qwinty.github.io/plugcam/id/">
+<link rel="alternate" hreflang="tr" href="https://qwinty.github.io/plugcam/tr/">
+<link rel="alternate" hreflang="pl" href="https://qwinty.github.io/plugcam/pl/">
+<link rel="alternate" hreflang="x-default" href="https://qwinty.github.io/plugcam/">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/icon-256.png">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f7f7f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131417" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Plugcam: Android-телефон как веб-камера и микрофон для Windows и Linux">
+<meta property="og:description" content="Лёгкое Rust-приложение (USB/Wi-Fi): веб-камера и микрофон без APK, OBS и водяных знаков. Бесплатно, open source.">
+<meta property="og:url" content="https://qwinty.github.io/plugcam/ru/">
+<meta property="og:image" content="https://qwinty.github.io/plugcam/screenshots/main-light-ru.png">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="de_DE">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:locale:alternate" content="pt_BR">
+<meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:locale:alternate" content="zh_CN">
+<meta property="og:locale:alternate" content="id_ID">
+<meta property="og:locale:alternate" content="tr_TR">
+<meta property="og:locale:alternate" content="pl_PL">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://qwinty.github.io/plugcam/#app",
+      "name": "Plugcam",
+      "description": "Бесплатное лёгкое Rust-приложение (GUI): Android-телефон как веб-камера и микрофон для Windows и Linux по USB/Wi-Fi, без APK, OBS и водяных знаков.",
+      "inLanguage": "ru",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "Windows 10, Windows 11, Linux",
+      "softwareVersion": "0.5.0",
+      "releaseNotes": "https://github.com/Qwinty/plugcam/releases/tag/v0.5.0",
+      "softwareRequirements": "Windows 10/11 (64-bit) or Linux (64-bit); Android 12+ for camera (Android 11+ for microphone only)",
+      "featureList": [
+        "На телефон ничего ставить не нужно",
+        "USB или Wi-Fi",
+        "До 4K, 30 или 60 кадров/с",
+        "Микрофон телефона",
+        "Лёгкий для компьютера",
+        "Бесплатно навсегда",
+        "Все настройки камеры",
+        "Windows и Linux",
+        "13 языков"
+      ],
+      "fileSize": "6.5 MB",
+      "downloadUrl": "https://github.com/Qwinty/plugcam/releases/latest",
+      "url": "https://qwinty.github.io/plugcam/ru/",
+      "sameAs": "https://github.com/Qwinty/plugcam",
+      "license": "https://www.apache.org/licenses/LICENSE-2.0",
+      "isAccessibleForFree": true,
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "author": {
+        "@type": "Person",
+        "name": "Maxim Esipov"
+      },
+      "screenshot": "https://qwinty.github.io/plugcam/screenshots/main-light-ru.png"
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "name": "Plugcam",
+      "codeRepository": "https://github.com/Qwinty/plugcam",
+      "programmingLanguage": [
+        "Rust",
+        "TypeScript",
+        "Svelte",
+        "C++"
+      ],
+      "license": "https://www.apache.org/licenses/LICENSE-2.0",
+      "targetProduct": {
+        "@id": "https://qwinty.github.io/plugcam/#app"
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "inLanguage": "ru",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Как использовать Android-телефон как веб-камеру на Windows или Linux без приложения на телефоне?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Именно это и делает Plugcam. На время трансляции он запускает на телефоне модуль камеры scrcpy через отладку по USB, а после остановки удаляет его. APK на телефон не устанавливается, root не нужен, нужен только Android 12 или новее. На телефонах с Android 14 или новее может быть и встроенный режим USB-веб-камеры, если производитель его включил (на Pixel он включён)."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Есть ли бесплатный аналог DroidCam, Iriun, iVCam или WO Mic с открытым кодом?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Да, Plugcam. Его код открыт под лицензией Apache-2.0, он даёт до 4K при 30 кадрах/с, а на подходящих телефонах 60 кадров/с, по USB или Wi-Fi, без водяного знака, рекламы, ограничений по времени и учётной записи. Начиная с версии 0.4.0 Plugcam передаёт и микрофон телефона. Подробнее в разделе \"Сравнение с другими\"."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "В каких программах работает Plugcam Camera?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "В Windows по умолчанию работает DirectShow — в Zoom, Discord, Telegram Desktop, OBS, Chrome, Edge и Firefox (включая Google Meet). На Windows 11 (при установке в Program Files) включите Настройки → Видео → Камера для Windows 11 (один запрос администратора), и Plugcam Camera через Media Foundation станет видна в системной \"Камере\", Параметрах Windows, новом Microsoft Teams и других приложениях из Microsoft Store. В Linux Plugcam Camera — это устройство V4L2 (v4l2loopback), поэтому её видят программы, работающие с V4L2."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Нужен ли OBS для Plugcam?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Нет. Plugcam регистрирует собственную камеру, и программы видеосвязи на компьютере видят её напрямую. С обычным scrcpy в Windows пришлось бы захватывать его окно в OBS и включать виртуальную камеру OBS."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Работает ли Plugcam по Wi-Fi?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Да, начиная с версии 0.2.0. Откройте Телефоны и Wi-Fi и один раз подключите телефон по QR-коду или шестизначному коду из Для разработчиков → Отладка по Wi-Fi либо нажмите С кабеля, чтобы перевести на Wi-Fi телефон, подключённый кабелем. Подключённые так телефоны дальше соединяются сами, как только появляются в сети. По Wi-Fi картинка никогда не отстаёт больше чем примерно на полсекунды: Plugcam перескакивает вперёд, а не даёт задержке накапливаться, и снижает битрейт, если сеть не справляется."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Передаёт ли Plugcam звук?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Да, микрофон телефона, начиная с версии 0.4.0. Нажмите кнопку микрофона рядом с кнопкой камеры или переключите его в трее, чтобы передавать только камеру (по умолчанию), камеру и микрофон либо один микрофон, по USB или Wi-Fi. По умолчанию микрофон выключен, и тогда никакой нагрузки от звука нет. В Windows звук идёт в виртуальный кабель: Plugcam находит уже установленный или по запросу ставит официальный VB-CABLE (1,3 МБ), а в приложениях в качестве микрофона выбирается выход этого кабеля (для VB-CABLE — CABLE Output). В Linux Plugcam добавляет устройство Plugcam Microphone через PipeWire или PulseAudio, без sudo. Передаётся только микрофон телефона, а не звук, который телефон воспроизводит; режим \"только микрофон\" работает начиная с Android 11 (для камеры нужен Android 12 или новее). См. руководство по настройке микрофона Android."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Работает ли Plugcam в Linux?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Да, начиная с версии 0.3.0, в 64-битном Linux: пакет .deb, нативный .rpm для Fedora или AppImage (см. установку в Linux). Виртуальная камера использует v4l2loopback, и Plugcam может загрузить его одним нажатием, не трогая уже настроенное (например, виртуальную камеру OBS). Видео декодируется на процессоре с помощью OpenH264. В Linux обновления не ставятся сами: Plugcam сообщает о новой версии и открывает страницу выпуска. Микрофон телефона появляется как Plugcam Microphone через PipeWire или PulseAudio."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Работает ли Plugcam с iPhone или на macOS?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Нет, Plugcam нужны телефон на Android и компьютер с Windows или Linux. На Mac с iPhone есть встроенная \"Камера Continuity\"."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Какие Android-телефоны подходят для Plugcam?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Для камеры нужен Android 12 или новее, потому что scrcpy умеет захватывать камеру только начиная с Android 12; режим \"только микрофон\" работает с Android 11. Plugcam сделан и проверен на OnePlus 11R (Android 15) и в Chrome; другие телефоны должны работать так же. Некоторые телефоны показывают в списке объективы, которые не отдают видео сторонним программам; Plugcam это замечает, скрывает такой объектив и включает основную камеру. Если ваш телефон или программа не работают, напишите об этом, указав модель телефона и программу. В Plugcam пункт Настройки → Диагностика → Сохранить отчёт создаст файл, который можно приложить."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Безопасно ли это?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Да. У Plugcam нет серверов и телеметрии: видео и звук идут только с телефона на компьютер. В интернет программа выходит лишь для проверки обновлений на GitHub (это можно отключить) и, если вы попросите, для загрузки VB-CABLE с сайта VB-Audio. Windows может показать \"Система Windows защитила ваш компьютер\", потому что у Plugcam пока нет подписи кода: нажмите Подробнее → Выполнить в любом случае. Код открыт на GitHub, а политика безопасности объясняет, как проверить скачанный файл."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Plugcam — это графическая оболочка (GUI) для scrcpy?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Plugcam — самостоятельное графическое десктопное приложение (GUI) с окном предпросмотра, одной кнопкой для камеры и микрофона, паузой видео, настройками объектива, зума, кропа и цвета, Wi-Fi-подключением и иконкой в трее — командная строка в работе не нужна. Под капотом он использует scrcpy-server по ADB только для захвата без APK и добавляет собственный декодер на Rust, виртуальную камеру DirectShow / Windows 11 Media Foundation / v4l2loopback и микрофон."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+:root {
+  --bg: #f7f7f8;
+  --surface: #ffffff;
+  --text: #1b1b1f;
+  --muted: #5d5f66;
+  --line: #e3e4e8;
+  --accent: #005fb8;
+  --accent-hover: #1a6fc0;
+  --on-accent: #ffffff;
+  --accent-soft: rgb(0 95 184 / 0.08);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 12px 40px rgb(0 0 0 / 0.08);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131417;
+    --surface: #1c1d21;
+    --text: #ececef;
+    --muted: #a0a2aa;
+    --line: #2d2f35;
+    --accent: #60cdff;
+    --accent-hover: #86d9ff;
+    --on-accent: #0b1a26;
+    --accent-soft: rgb(96 205 255 / 0.1);
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 40px rgb(0 0 0 / 0.45);
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+}
+a { color: var(--accent); text-underline-offset: 2px; }
+a:hover { color: var(--accent-hover); }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+@media (min-width: 720px) { .wrap { padding: 0 32px; } }
+
+header.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 0; }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 600; font-size: 18px; }
+.brand img { width: 28px; height: 28px; }
+nav { display: flex; gap: 20px; font-size: 15px; }
+nav a { color: var(--muted); text-decoration: none; }
+nav a:hover { color: var(--text); }
+@media (max-width: 480px) { nav .opt { display: none; } }
+.top-end { display: flex; align-items: center; gap: 16px; min-width: 0; }
+@media (min-width: 720px) { .top-end { gap: 20px; } }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+.lang-switch { position: relative; font-size: 14px; }
+.lang-switch summary {
+  display: inline-flex; align-items: center; gap: 6px; list-style: none; cursor: pointer;
+  padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface); color: var(--muted); font-weight: 600; line-height: 1.4;
+  user-select: none; -webkit-user-select: none;
+}
+.lang-switch summary::-webkit-details-marker { display: none; }
+.lang-switch summary:hover, .lang-switch[open] summary { color: var(--text); border-color: var(--muted); }
+.lang-switch summary:focus-visible, .lang-switch a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lang-switch svg { width: 16px; height: 16px; flex: none; }
+.lang-switch .chev { width: 12px; height: 12px; transition: transform 0.15s; }
+.lang-switch[open] .chev { transform: rotate(180deg); }
+.lang-menu {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 10;
+  list-style: none; margin: 0; padding: 6px; min-width: 176px; max-width: calc(100vw - 32px);
+  max-height: min(70vh, 520px); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow);
+}
+.lang-menu a {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 12px; border-radius: 8px; color: var(--text); text-decoration: none; font-size: 15px; white-space: nowrap;
+}
+.lang-menu a:hover { background: var(--accent-soft); color: var(--text); }
+.lang-menu a[aria-current="page"] { color: var(--accent); font-weight: 600; }
+.lang-menu a[aria-current="page"]::after { content: "✓"; font-size: 13px; }
+
+.hero { text-align: center; padding: 56px 0 40px; }
+.hero img.logo { width: 88px; height: 88px; margin-bottom: 20px; }
+h1 {
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: clamp(32px, 6vw, 52px);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-weight: 650;
+  margin: 0 auto 18px;
+  max-width: 16em;
+  text-wrap: balance;
+}
+.lede { font-size: clamp(17px, 2.2vw, 20px); color: var(--muted); max-width: 40em; margin: 0 auto 32px; text-wrap: pretty; }
+.cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 12px 22px; border-radius: 8px;
+  font-weight: 600; font-size: 16px; text-decoration: none;
+  border: 1px solid var(--line); color: var(--text); background: var(--surface);
+}
+.btn:hover { color: var(--text); border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }
+.dl-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin-top: 14px; font-size: 14px; color: var(--muted); }
+.dl-links a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 1px; }
+.dl-links a:hover { color: var(--accent); border-bottom-color: var(--accent); }
+.dl-links .sep { color: var(--line); user-select: none; }
+.meta { margin-top: 12px; font-size: 14px; color: var(--muted); }
+.dl-note { margin: 6px auto 0; max-width: 56em; font-size: 13px; color: var(--muted); text-wrap: balance; }
+.dl-note a { white-space: nowrap; }
+
+.shot { margin: 16px auto 0; max-width: 960px; }
+.shot img {
+  display: block; width: 100%; height: auto;
+  border-radius: 12px; border: 1px solid var(--line); box-shadow: var(--shadow);
+}
+
+section { padding: 64px 0 0; }
+h2 { font-size: 28px; line-height: 1.2; letter-spacing: -0.01em; margin: 0 0 8px; font-weight: 650; }
+.sub { color: var(--muted); margin: 0 0 28px; max-width: 44em; }
+
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.fact { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+.fact b { display: block; font-size: 17px; margin-bottom: 4px; }
+.fact span { color: var(--muted); font-size: 15px; }
+
+ol.steps { list-style: none; counter-reset: s; padding: 0; margin: 0; display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+ol.steps li { counter-increment: s; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+ol.steps li::before {
+  content: counter(s); display: inline-grid; place-items: center;
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 14px; margin-bottom: 10px;
+}
+ol.steps b { display: block; margin-bottom: 4px; }
+ol.steps span { color: var(--muted); font-size: 15px; }
+
+.table { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); margin-bottom: 16px; }
+table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 15px; }
+td { min-width: 120px; }
+th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child th, tr:last-child td { border-bottom: 0; }
+thead th { font-weight: 600; white-space: nowrap; }
+tbody th { font-weight: 500; color: var(--muted); white-space: nowrap; }
+td.us, th.us { background: var(--accent-soft); }
+thead th.us { color: var(--accent); }
+.note { color: var(--muted); font-size: 15px; max-width: 48em; }
+
+.faq { display: grid; gap: 0; border-top: 1px solid var(--line); }
+.faq div { padding: 22px 0; border-bottom: 1px solid var(--line); }
+.faq h3 { font-size: 18px; line-height: 1.35; margin: 0 0 6px; font-weight: 600; }
+.faq p { margin: 0; color: var(--muted); max-width: 48em; }
+code { font-family: "Cascadia Code", Consolas, ui-monospace, monospace; font-size: 0.9em; background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+
+.final { text-align: center; padding: 72px 0 8px; }
+.final h2 { margin-bottom: 20px; }
+footer { padding: 48px 0 40px; color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between; }
+footer a { color: var(--muted); }
+.footer-guides { flex: 1 0 100%; margin: 0 0 4px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.footer-guides a { text-decoration: none; font-weight: 600; }
+.footer-guides a:hover { color: var(--text); text-decoration: underline; }
+.footer-meta { display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between; flex: 1 0 100%; min-width: 0; }
+.footer-meta p { margin: 0; max-width: 48em; }
+
+.breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); padding: 8px 0 0; }
+.breadcrumb a { color: var(--muted); text-decoration: none; }
+.breadcrumb a:hover { color: var(--text); text-decoration: underline; }
+.breadcrumb [aria-current="page"] { color: var(--text); }
+.breadcrumb .sep { opacity: 0.6; }
+
+.guide-head { padding: 32px 0 8px; }
+.guide-head h1 { margin: 0 0 16px; max-width: 18em; font-size: clamp(30px, 5vw, 44px); text-align: left; }
+.guide-head .lede { margin: 0 0 24px; max-width: 44em; text-align: left; }
+.guide-head .cta { justify-content: flex-start; }
+.guide-head .meta { margin-top: 12px; }
+
+.guide-body { padding-bottom: 8px; }
+.guide-body section { padding: 40px 0 0; }
+.guide-body section[id] { scroll-margin-top: 16px; }
+.guide-body h2 { margin-bottom: 12px; }
+.guide-body h3 { font-size: 18px; line-height: 1.35; margin: 24px 0 6px; font-weight: 600; }
+.guide-body p, .guide-body ul, .guide-body ol { max-width: 48em; margin: 0 0 14px; overflow-wrap: break-word; }
+.guide-body ul, .guide-body ol { padding-left: 1.4em; }
+.guide-body li { margin: 0 0 6px; }
+.guide-body li > ul, .guide-body li > ol { margin-top: 6px; }
+.guide-body pre { max-width: 48em; margin: 0 0 16px; padding: 14px 16px; overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; font-size: 14px; line-height: 1.5; }
+.guide-body pre code { display: block; padding: 0; background: none; border-radius: 0; overflow-wrap: normal; white-space: pre; font-size: inherit; }
+.callout { max-width: 48em; margin: 0 0 16px; padding: 14px 18px; background: var(--accent-soft); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 10px; }
+.callout > :last-child { margin-bottom: 0; }
+.guide-body .callout p { margin-bottom: 8px; }
+.guide-body .table { margin: 0 0 16px; }
+.table.compact table { min-width: 540px; }
+.table.compact tbody th { white-space: normal; min-width: 110px; }
+.table.compact td { min-width: 140px; }
+.guide-body .faq { max-width: 48em; }
+
+html:lang(ja) body { font-family: "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI", "Meiryo UI", "Hiragino Sans", "Noto Sans CJK JP", system-ui, sans-serif; line-break: strict; word-break: auto-phrase; }
+html:lang(zh-Hans) body { font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif; line-break: strict; }
+html:lang(ja) h1, html:lang(zh-Hans) h1 { font-family: inherit; letter-spacing: 0; line-height: 1.25; font-weight: 700; }
+html:lang(ja) h2, html:lang(zh-Hans) h2 { letter-spacing: 0; }
+html:lang(ja) .faq p, html:lang(zh-Hans) .faq p, html:lang(ja) .sub, html:lang(zh-Hans) .sub { line-height: 1.75; }
+html:lang(ja) code, html:lang(zh-Hans) code { word-break: normal; }
+html:lang(ja) .nb, html:lang(zh-Hans) .nb { white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="./"><img src="../assets/icon.svg" alt="" width="28" height="28">Plugcam</a>
+    <div class="top-end">
+      <nav>
+        <a class="opt" href="#compare">Сравнение</a>
+        <a class="opt" href="#faq">Вопросы</a>
+        <a href="https://github.com/Qwinty/plugcam">GitHub</a>
+      </nav>
+      <details class="lang-switch">
+        <summary><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z"/></svg><span class="sr-only">Язык: </span><span>RU</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+        <ul class="lang-menu">
+          <li><a href="../" hreflang="en" lang="en">English</a></li>
+          <li><a href="./" hreflang="ru" lang="ru" aria-current="page">Русский</a></li>
+          <li><a href="../de/" hreflang="de" lang="de">Deutsch</a></li>
+          <li><a href="../es/" hreflang="es" lang="es">Español</a></li>
+          <li><a href="../fr/" hreflang="fr" lang="fr">Français</a></li>
+          <li><a href="../pt-br/" hreflang="pt-BR" lang="pt-BR">Português</a></li>
+          <li><a href="../ja/" hreflang="ja" lang="ja">日本語</a></li>
+          <li><a href="../zh-cn/" hreflang="zh-Hans" lang="zh-Hans">简体中文</a></li>
+          <li><a href="../id/" hreflang="id" lang="id">Bahasa Indonesia</a></li>
+          <li><a href="../tr/" hreflang="tr" lang="tr">Türkçe</a></li>
+          <li><a href="../pl/" hreflang="pl" lang="pl">Polski</a></li>
+        </ul>
+      </details>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <img class="logo" src="../assets/icon.svg" alt="" width="88" height="88">
+      <h1>Android-телефон как веб-камера и микрофон для Windows и Linux</h1>
+      <p class="lede">Лёгкое графическое десктопное приложение на Rust (GUI) для Windows и Linux: камера, микрофон или оба сразу, по USB или Wi-Fi, одной кнопкой. Без приложения на телефоне, без командной строки, без OBS и водяных знаков. Бесплатная open-source альтернатива DroidCam, Iriun, iVCam и WO Mic.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/Qwinty/plugcam/releases/latest">Скачать Plugcam</a>
+        <a class="btn" href="https://github.com/Qwinty/plugcam">Исходный код на GitHub</a>
+      </div>
+      <div class="dl-links"><a href="https://github.com/Qwinty/plugcam/releases/download/v0.5.0/Plugcam_0.5.0_x64-setup.exe">Windows установщик (6,5 МБ)</a><span class="sep" aria-hidden="true">·</span><a href="https://github.com/Qwinty/plugcam/releases/download/v0.5.0/Plugcam_0.5.0_x64-portable.zip">Portable .zip (8,2 МБ)</a><span class="sep" aria-hidden="true">·</span><a href="https://github.com/Qwinty/plugcam/releases/download/v0.5.0/Plugcam_0.5.0_amd64.deb">Linux .deb (4,4 МБ)</a><span class="sep" aria-hidden="true">·</span><a href="https://github.com/Qwinty/plugcam/releases/download/v0.5.0/Plugcam-0.5.0-1.x86_64.rpm">Fedora .rpm (5,8 МБ)</a><span class="sep" aria-hidden="true">·</span><a href="https://github.com/Qwinty/plugcam/releases/download/v0.5.0/Plugcam_0.5.0_amd64.AppImage">AppImage (80,7 МБ)</a><span class="sep" aria-hidden="true">·</span><a href="https://github.com/Qwinty/plugcam/releases/tag/v0.5.0">Все релизы и SHA-256</a></div>
+      <p class="meta">Версия 0.5.0 · 6,5 МБ для Windows, 4,4 МБ .deb для Linux · Android 12+ (микрофон: 11+) · Apache-2.0</p>
+      <p class="dl-note">Сборка для Windows без подписи кода — сначала <a href="https://github.com/Qwinty/plugcam/blob/main/SECURITY.md">проверьте SHA-256</a>; SmartScreen может показать предупреждение ("Подробнее → Выполнить").</p>
+    </div>
+
+    <div class="shot">
+      <picture>
+        <source srcset="../screenshots/main-dark-ru.png" media="(prefers-color-scheme: dark)">
+        <img src="../screenshots/main-light-ru.png" width="2056" height="1432" alt="Главное окно Plugcam с областью предпросмотра; справа управление камерой, микрофоном, объективом и цветом">
+      </picture>
+    </div>
+
+    <section id="why">
+      <h2>Почему Plugcam</h2>
+      <p class="sub">"Plugcam Camera" появляется рядом с другими камерами в Zoom, Discord, Telegram Desktop, OBS, Chrome, Edge и Firefox — а на установленной версии для Windows 11 опциональный режим Windows 11 также открывает её для системной "Камеры", нового Microsoft Teams и приложений из Store.</p>
+      <div class="facts">
+        <div class="fact"><b>На телефон ничего ставить не нужно</b><span>На время трансляции Plugcam запускает на телефоне модуль камеры scrcpy через отладку по USB, а после остановки удаляет его. Без APK и без root.</span></div>
+        <div class="fact"><b>USB или Wi-Fi</b><span>Подключите телефон один раз по QR-коду или шестизначному коду либо переведите его с кабеля на Wi-Fi одним нажатием. Дальше Plugcam сам переподключается именно к выбранному телефону.</span></div>
+        <div class="fact"><b>До 4K, 30 или 60 кадров/с</b><span>4K, если камера телефона так снимает, и 60 кадров/с на телефонах, которые это умеют. Аппаратный H.264 (и опциональный H.265/HEVC на поддерживаемых ПК с Windows); в Windows декодирует GPU, в Linux — OpenH264.</span></div>
+        <div class="fact"><b>Микрофон телефона</b><span>Передавайте микрофон телефона вместе с камерой или отдельно по USB или Wi-Fi, с усилением и мягким лимитером. В Windows работает через виртуальный кабель (или VB-CABLE в один клик), в Linux — через PipeWire или PulseAudio, без APK, FFmpeg и root.</span></div>
+        <div class="fact"><b>Лёгкий для компьютера</b><span>В Windows программа занимает 5 МБ памяти в трее и меньше 1% процессора при трансляции из трея. Установщик для Windows весит 6,5 МБ, Linux <code>.deb</code> — 4,4 МБ, Fedora <code>.rpm</code> — 5,8 МБ.</span></div>
+        <div class="fact"><b>Бесплатно навсегда</b><span>Без водяных знаков, рекламы, ограничений по времени, учётной записи и телеметрии. Видео не покидает ваш компьютер и локальную сеть.</span></div>
+        <div class="fact"><b>Все настройки камеры</b><span>Основная и фронтальная камеры и каждый объектив, пауза видео с нейтральной заглушкой, зум, кадрирование, форматы кадра 16:9 / 4:3 / 1:1 / 9:16, фонарик, поворот, зеркальное отражение и цвет.</span></div>
+        <div class="fact"><b>Windows и Linux</b><span>Windows 10 и 11 (DirectShow по умолчанию + опциональная камера Windows 11 Media Foundation; установщик или portable-архив с автообновлением) и 64-битный Linux (<code>.deb</code>, <code>.rpm</code> или AppImage через <code>v4l2loopback</code>).</span></div>
+        <div class="fact"><b>13 языков</b><span>English, Deutsch, Español, Français, Italiano, Polski, Português, Türkçe, Українська, Русский, 日本語, 한국어, 简体中文.</span></div>
+      </div>
+    </section>
+
+    <section id="start">
+      <h2>Как начать</h2>
+      <p class="sub">В первый раз нужно три шага. Дальше достаточно подключить телефон кабелем или оказаться с ним в одной сети Wi-Fi и нажать одну кнопку.</p>
+      <ol class="steps">
+        <li><b>Установите Plugcam</b><span>Со страницы <a href="https://github.com/Qwinty/plugcam/releases/latest">последнего выпуска</a>: в Windows запустите установщик или портативный архив (один раз попросит права администратора, чтобы добавить камеру). В Linux установите <code>.deb</code>, <code>.rpm</code> (Fedora) или AppImage и <code>v4l2loopback</code>, затем нажмите "Добавить камеру" (<a href="../linux/">установка в Linux</a>).</span></li>
+        <li><b>Включите отладку по USB</b><span>На телефоне: Настройки → О телефоне, семь раз нажмите на Номер сборки, затем Для разработчиков → Отладка по USB. Мастер первого запуска в Plugcam определяет марку телефона и подсказывает точный путь для Samsung, Xiaomi, Pixel и OnePlus.</span></li>
+        <li><b>Подключите и транслируйте</b><span>Нажмите на телефоне Разрешить, затем Включить камеру. В программе для видеосвязи выберите Plugcam Camera. Для Wi-Fi откройте Телефоны и Wi-Fi в боковой панели и подключите телефон по QR-коду или коду подключения либо нажмите С кабеля. Нужен ещё и микрофон телефона? Нажмите кнопку микрофона рядом с кнопкой камеры: в Linux всё работает сразу, а в Windows Plugcam использует имеющийся виртуальный кабель или сам ставит VB-CABLE.</span></li>
+      </ol>
+    </section>
+
+    <section id="compare">
+      <h2>Сравнение с другими</h2>
+      <p class="sub">Приложения, которые обычно пробуют первыми, по состоянию на сентябрь 2026 года (строка про микрофон проверена в декабре 2026 года). Бесплатные тарифы часто меняются, поэтому каждое название ведёт на страницу самого разработчика.</p>
+      <div class="table">
+        <table>
+          <thead>
+            <tr><th></th><th class="us">Plugcam</th><th><a href="https://droidcam.app/">DroidCam</a></th><th><a href="https://iriun.com/">Iriun</a></th><th><a href="https://www.e2esoft.com/ivcam/">iVCam</a></th><th><a href="https://camo.com/pricing">Camo</a></th><th><a href="https://support.microsoft.com/en-us/windows/apps/phonelink/use-your-mobile-device-s-camera">Phone Link</a></th></tr>
+          </thead>
+          <tbody>
+            <tr><th>Приложение на телефоне</th><td class="us">не нужно</td><td>да</td><td>да</td><td>да</td><td>да</td><td>Link to Windows</td></tr>
+            <tr><th>Качество бесплатно</th><td class="us">до 4K, 30 или 60 кадров/с</td><td>640×480; в HD водяной знак</td><td>до 4K, с водяным знаком</td><td>водяной знак; 640×480 после пробного периода</td><td>до 720p</td><td>720p</td></tr>
+            <tr><th>Реклама</th><td class="us">нет</td><td>есть</td><td>есть</td><td>есть</td><td>нет</td><td>нет</td></tr>
+            <tr><th>Подключение</th><td class="us">USB, Wi-Fi</td><td>USB, Wi-Fi</td><td>USB, Wi-Fi</td><td>USB, Wi-Fi</td><td>USB, Wi-Fi</td><td>Wi-Fi + Bluetooth</td></tr>
+            <tr><th>Микрофон телефона</th><td class="us">да (USB или Wi-Fi, без рекламы и ограничений по времени)</td><td>да</td><td>да</td><td>да (действуют ограничения пробного периода)</td><td>да (настройки звука: только macOS)</td><td>нет</td></tr>
+            <tr><th>Открытый код</th><td class="us">да, Apache-2.0</td><td>только клиент для ПК</td><td>нет</td><td>нет</td><td>нет</td><td>нет</td></tr>
+            <tr><th>Загрузка для Windows</th><td class="us">6,5 МБ</td><td>98 МБ</td><td>8,8 МБ, нужен .NET Desktop Runtime</td><td>около 43 МБ</td><td>около 475 МБ</td><td>встроено в Windows 11</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Plugcam передаёт микрофон телефона (с версии 0.4.0) и предлагает опциональную камеру Windows 11 Media Foundation (с версии 0.5.0) для системной "Камеры", нового Microsoft Teams и приложений из Store.</p>
+
+      <h2 style="margin-top:40px">Другие проекты с открытым кодом</h2>
+      <p class="sub">Plugcam даёт Windows и Linux лёгкое настольное приложение для веб-камеры и микрофона по ADB без установки чего-либо на телефон и без OBS (у Telescope также есть режим камеры через браузер без приложения). У остальных есть свои плюсы: поддержка старых версий Android, Google Play или аудиоэффекты. scrcpy, на котором построен Plugcam, работает из командной строки, а Plugcam оборачивает его в простой GUI с одной кнопкой, превью и настройками. Сверено с README каждого проекта в декабре 2026 года.</p>
+      <div class="table">
+        <table>
+          <thead>
+            <tr><th></th><th class="us">Plugcam</th><th><a href="https://github.com/LunarKittyy/Telescope">Telescope</a></th><th><a href="https://github.com/diveshpatil9104/owlmic">Owlmic</a></th><th><a href="https://github.com/darusc/VCamdroid">VCamdroid</a></th><th><a href="https://github.com/soubhagyajit/Android-Webcam-Project">Android Webcam Project</a></th><th><a href="https://github.com/OneLimeStudio/BestCam">BestCam</a> (альфа)</th><th><a href="https://github.com/Genymobile/scrcpy">scrcpy</a></th></tr>
+          </thead>
+          <tbody>
+            <tr><th>Приложение на телефоне</th><td class="us">не нужно</td><td>APK (или камера в браузере)</td><td>APK</td><td>APK</td><td>приложение (Google Play)</td><td>APK</td><td>не нужно</td></tr>
+            <tr><th>Виртуальная веб-камера</th><td class="us">да: DirectShow (Win) + опц. MF (Win 11), v4l2loopback (Linux)</td><td>да: MF (Win 11), DirectShow (Win 10), v4l2loopback (Linux)</td><td>да: MF (Win 11), DirectShow (Win 10), v4l2loopback (Linux)</td><td>да, DirectShow (Windows)</td><td>да, DirectShow (Windows)</td><td>да, Media Foundation (Windows 11 22H2+)</td><td>через OBS в Windows; v4l2loopback в Linux</td></tr>
+            <tr><th>Микрофон телефона</th><td class="us">да (VB-CABLE в Win; PipeWire/PulseAudio в Linux)</td><td>да</td><td>да (WASAPI / PipeWire, RNNoise)</td><td>нет</td><td>нет</td><td>нет</td><td>звук на ПК (для микрофона нужен кабель)</td></tr>
+            <tr><th>Подключение</th><td class="us">USB, Wi-Fi</td><td>USB, Wi-Fi</td><td>USB, Wi-Fi, Bluetooth (аудио, Windows)</td><td>USB, Wi-Fi</td><td>USB, Wi-Fi</td><td>USB</td><td>USB, Wi-Fi</td></tr>
+            <tr><th>Android</th><td class="us">12+ (микрофон: 11+)</td><td>8.0+ (или iPhone через браузер)</td><td>8.0+</td><td>7.0+</td><td>8.0+</td><td>8.0+</td><td>12+ для камеры</td></tr>
+            <tr><th>На компьютере</th><td class="us">простой GUI с одной кнопкой, превью, настройками и мастером запуска (Win + Linux)</td><td>расширенный GUI с Pro-настройками и плагинами (Win + Linux)</td><td>GUI-окно в Windows; CLI и диалоги в Linux</td><td>базовый GUI (Windows)</td><td>GUI (Windows)</td><td>трей-приложение Windows (альфа)</td><td>командная строка, в окне только видео</td></tr>
+            <tr><th>Установка</th><td class="us">установщик или архив для Windows (обновляется сам); .deb, .rpm или AppImage для Linux</td><td>установщик или архив для Windows; AppImage или tar.gz для Linux</td><td>установщик для Windows; .deb, .rpm или AppImage для Linux</td><td>архив и install.bat от имени администратора</td><td>установщик Windows</td><td>архив без установщика</td><td>архив или winget</td></tr>
+            <tr><th>Лицензия</th><td class="us">Apache-2.0</td><td>AGPL-3.0</td><td>MIT</td><td>MIT</td><td>GPL-3.0</td><td>GPL-2.0</td><td>Apache-2.0</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="faq">
+      <h2>Частые вопросы</h2>
+      <p class="sub">Коротко о том, что спрашивают чаще всего.</p>
+      <div class="faq">
+        <div>
+          <h3>Как использовать Android-телефон как веб-камеру на Windows или Linux без приложения на телефоне?</h3>
+          <p>Именно это и делает Plugcam. На время трансляции он запускает на телефоне модуль камеры scrcpy через отладку по USB, а после остановки удаляет его. APK на телефон не устанавливается, root не нужен, нужен только Android 12 или новее. На телефонах с Android 14 или новее может быть и встроенный режим USB-веб-камеры, если производитель его включил (на Pixel он включён).</p>
+        </div>
+        <div>
+          <h3>Есть ли бесплатный аналог DroidCam, Iriun, iVCam или WO Mic с открытым кодом?</h3>
+          <p>Да, Plugcam. Его код открыт под лицензией Apache-2.0, он даёт до 4K при 30 кадрах/с, а на подходящих телефонах 60 кадров/с, по USB или Wi-Fi, без водяного знака, рекламы, ограничений по времени и учётной записи. Начиная с версии 0.4.0 Plugcam передаёт и микрофон телефона. Подробнее в разделе <a href="#compare">"Сравнение с другими"</a>.</p>
+        </div>
+        <div>
+          <h3>В каких программах работает Plugcam Camera?</h3>
+          <p>В Windows по умолчанию работает DirectShow — в Zoom, Discord, Telegram Desktop, OBS, Chrome, Edge и Firefox (включая Google Meet). На Windows 11 (при установке в <code>Program Files</code>) включите <b>Настройки → Видео → Камера для Windows 11</b> (один запрос администратора), и <b>Plugcam Camera</b> через Media Foundation станет видна в системной "Камере", Параметрах Windows, новом Microsoft Teams и других приложениях из Microsoft Store. В Linux Plugcam Camera — это устройство V4L2 (<code>v4l2loopback</code>), поэтому её видят программы, работающие с V4L2.</p>
+        </div>
+        <div>
+          <h3>Нужен ли OBS для Plugcam?</h3>
+          <p>Нет. Plugcam регистрирует собственную камеру, и программы видеосвязи на компьютере видят её напрямую. С обычным scrcpy в Windows пришлось бы захватывать его окно в OBS и включать виртуальную камеру OBS.</p>
+        </div>
+        <div>
+          <h3>Работает ли Plugcam по Wi-Fi?</h3>
+          <p>Да, начиная с версии 0.2.0. Откройте Телефоны и Wi-Fi и один раз подключите телефон по QR-коду или шестизначному коду из Для разработчиков → Отладка по Wi-Fi либо нажмите С кабеля, чтобы перевести на Wi-Fi телефон, подключённый кабелем. Подключённые так телефоны дальше соединяются сами, как только появляются в сети. По Wi-Fi картинка никогда не отстаёт больше чем примерно на полсекунды: Plugcam перескакивает вперёд, а не даёт задержке накапливаться, и снижает битрейт, если сеть не справляется.</p>
+        </div>
+        <div>
+          <h3>Передаёт ли Plugcam звук?</h3>
+          <p>Да, микрофон телефона, начиная с версии 0.4.0. Нажмите кнопку микрофона рядом с кнопкой камеры или переключите его в трее, чтобы передавать только камеру (по умолчанию), камеру и микрофон либо один микрофон, по USB или Wi-Fi. По умолчанию микрофон выключен, и тогда никакой нагрузки от звука нет. В Windows звук идёт в виртуальный кабель: Plugcam находит уже установленный или по запросу ставит официальный VB-CABLE (1,3 МБ), а в приложениях в качестве микрофона выбирается выход этого кабеля (для VB-CABLE — <code>CABLE Output</code>). В Linux Plugcam добавляет устройство <code>Plugcam Microphone</code> через PipeWire или PulseAudio, без <code>sudo</code>. Передаётся только микрофон телефона, а не звук, который телефон воспроизводит; режим "только микрофон" работает начиная с Android 11 (для камеры нужен Android 12 или новее). См. <a href="android-microphone/">руководство по настройке микрофона Android</a>.</p>
+        </div>
+        <div>
+          <h3>Работает ли Plugcam в Linux?</h3>
+          <p>Да, начиная с версии 0.3.0, в 64-битном Linux: пакет <code>.deb</code>, нативный <code>.rpm</code> для Fedora или AppImage (см. <a href="../linux/">установку в Linux</a>). Виртуальная камера использует <code>v4l2loopback</code>, и Plugcam может загрузить его одним нажатием, не трогая уже настроенное (например, виртуальную камеру OBS). Видео декодируется на процессоре с помощью OpenH264. В Linux обновления не ставятся сами: Plugcam сообщает о новой версии и открывает страницу выпуска. Микрофон телефона появляется как <code>Plugcam Microphone</code> через PipeWire или PulseAudio.</p>
+        </div>
+        <div>
+          <h3>Работает ли Plugcam с iPhone или на macOS?</h3>
+          <p>Нет, Plugcam нужны телефон на Android и компьютер с Windows или Linux. На Mac с iPhone есть встроенная "Камера Continuity".</p>
+        </div>
+        <div>
+          <h3>Какие Android-телефоны подходят для Plugcam?</h3>
+          <p>Для камеры нужен Android 12 или новее, потому что scrcpy умеет захватывать камеру только начиная с Android 12; режим "только микрофон" работает с Android 11. Plugcam сделан и проверен на OnePlus 11R (Android 15) и в Chrome; другие телефоны должны работать так же. Некоторые телефоны показывают в списке объективы, которые не отдают видео сторонним программам; Plugcam это замечает, скрывает такой объектив и включает основную камеру. Если ваш телефон или программа не работают, <a href="https://github.com/Qwinty/plugcam/issues">напишите об этом</a>, указав модель телефона и программу. В Plugcam пункт Настройки → Диагностика → Сохранить отчёт создаст файл, который можно приложить.</p>
+        </div>
+        <div>
+          <h3>Безопасно ли это?</h3>
+          <p>Да. У Plugcam нет серверов и телеметрии: видео и звук идут только с телефона на компьютер. В интернет программа выходит лишь для проверки обновлений на GitHub (это можно отключить) и, если вы попросите, для загрузки VB-CABLE с сайта VB-Audio. Windows может показать "Система Windows защитила ваш компьютер", потому что у Plugcam пока нет подписи кода: нажмите <b>Подробнее → Выполнить в любом случае</b>. Код открыт на <a href="https://github.com/Qwinty/plugcam">GitHub</a>, а <a href="https://github.com/Qwinty/plugcam/blob/main/SECURITY.md">политика безопасности</a> объясняет, как проверить скачанный файл.</p>
+        </div>
+        <div>
+          <h3>Plugcam — это графическая оболочка (GUI) для scrcpy?</h3>
+          <p>Plugcam — самостоятельное графическое десктопное приложение (GUI) с окном предпросмотра, одной кнопкой для камеры и микрофона, паузой видео, настройками объектива, зума, кропа и цвета, Wi-Fi-подключением и иконкой в трее — командная строка в работе не нужна. Под капотом он использует <code>scrcpy-server</code> по ADB только для захвата без APK и добавляет собственный декодер на Rust, виртуальную камеру DirectShow / Windows 11 Media Foundation / <code>v4l2loopback</code> и микрофон.</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="final">
+      <h2>Попробуйте со своим телефоном</h2>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/Qwinty/plugcam/releases/latest">Скачать Plugcam</a>
+      </div>
+      <div class="dl-links"><a href="https://github.com/Qwinty/plugcam/releases/download/v0.5.0/Plugcam_0.5.0_x64-setup.exe">Windows установщик (6,5 МБ)</a><span class="sep" aria-hidden="true">·</span><a href="https://github.com/Qwinty/plugcam/releases/download/v0.5.0/Plugcam_0.5.0_x64-portable.zip">Portable .zip (8,2 МБ)</a><span class="sep" aria-hidden="true">·</span><a href="https://github.com/Qwinty/plugcam/releases/download/v0.5.0/Plugcam_0.5.0_amd64.deb">Linux .deb (4,4 МБ)</a><span class="sep" aria-hidden="true">·</span><a href="https://github.com/Qwinty/plugcam/releases/download/v0.5.0/Plugcam-0.5.0-1.x86_64.rpm">Fedora .rpm (5,8 МБ)</a><span class="sep" aria-hidden="true">·</span><a href="https://github.com/Qwinty/plugcam/releases/download/v0.5.0/Plugcam_0.5.0_amd64.AppImage">AppImage (80,7 МБ)</a><span class="sep" aria-hidden="true">·</span><a href="https://github.com/Qwinty/plugcam/releases/tag/v0.5.0">Все релизы и SHA-256</a></div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="footer-guides">Руководства: <a href="../linux/" hreflang="en">Настройка Linux</a> · <a href="android-microphone/" hreflang="ru">Микрофон Android на ПК</a> · <a href="../droidcam-alternative/" hreflang="en">Сравнение с DroidCam и WO Mic</a> · <a href="../troubleshooting/" hreflang="en">Решение проблем</a> <span class="lang-note">(часть на английском)</span></div>
+    <div class="footer-meta">
+      <span>Plugcam — свободная программа под лицензией <a href="https://github.com/Qwinty/plugcam/blob/main/LICENSE">Apache-2.0</a>, автор Максим Есипов. Построен на <a href="https://github.com/Genymobile/scrcpy">scrcpy</a>, <a href="https://github.com/tshino/softcam">Softcam</a> и <a href="https://github.com/cisco/openh264">OpenH264</a>.</span>
+      <span>Обновлено 17 декабря 2026 · <a href="https://github.com/Qwinty/plugcam">GitHub</a> · <a href="https://github.com/Qwinty/plugcam/blob/main/SECURITY.md#code-signing-policy">Политика подписи кода</a></span>
+    </div>
+  </footer>
+</div>
+<script>
+(function () {
+  var menu = document.querySelector('.lang-switch');
+  if (!menu) return;
+  document.addEventListener('click', function (e) { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); }
+  });
+})();
+</script>
+</body>
+</html>

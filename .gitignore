@@ -20,6 +20,7 @@ dist/
 # 运行数据与模型
 data/
 archive/
+tools/
 tools/models/
 *.db
 *.db-wal
