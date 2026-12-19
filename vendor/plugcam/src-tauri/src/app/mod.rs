@@ -22,17 +22,6 @@ use crate::vmic::{self, InstallOutcome};
 
 /// Passed by the autostart entry so the app starts in the tray.
 const MINIMIZED_ARG: &str = "--minimized";
-const PREVIEW_PACKET_MAGIC: [u8; 4] = *b"PGEN";
-
-/// Prefixes a preview JPEG with its monotonic slot generation so the window can drop a
-/// pre-pause frame delayed across Tauri's async raw channel.
-fn frame_preview_packet(generation: u64, jpeg: &[u8]) -> Vec<u8> {
-    let mut packet = Vec::with_capacity(PREVIEW_PACKET_MAGIC.len() + size_of::<u64>() + jpeg.len());
-    packet.extend_from_slice(&PREVIEW_PACKET_MAGIC);
-    packet.extend_from_slice(&generation.to_le_bytes());
-    packet.extend_from_slice(jpeg);
-    packet
-}
 
 /// Where preview JPEGs go; replaced when the window reloads.
 #[derive(Default)]
@@ -289,8 +278,8 @@ fn start_preview_thread(app: AppHandle, controller: Arc<Controller>) {
                 let channel = holder.0.lock().unwrap().clone();
                 let Some(ch) = channel else { continue };
                 encoder.set_max_width(controller.preview.width());
-                let jpeg = match encoder.encode(&buf, w, h) {
-                    Ok(j) => j,
+                let packet = match encoder.encode_packet(&buf, w, h, frame_gen) {
+                    Ok(p) => p,
                     Err(e) => {
                         log::warn!("preview: {e}");
                         continue;
@@ -299,7 +288,6 @@ fn start_preview_thread(app: AppHandle, controller: Arc<Controller>) {
                 if controller.preview.generation() != frame_gen || controller.is_video_paused() {
                     continue;
                 }
-                let packet = frame_preview_packet(frame_gen, &jpeg);
                 if ch.send(InvokeResponseBody::Raw(packet)).is_err() {
                     let channel = holder.0.lock().unwrap();
                     if channel.as_ref().is_some_and(|current| current.id() == ch.id()) {
@@ -528,7 +516,7 @@ fn open_log_folder() -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use crate::preview::frame_preview_packet;
 
     #[test]
     fn preview_packet_prefixes_magic_and_le_generation_before_jpeg() {

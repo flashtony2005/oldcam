@@ -9,6 +9,13 @@ export type PreviewPacket = {
   jpeg: ArrayBuffer;
 };
 
+export type DirectPreviewFrame = {
+  gen: number;
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+};
+
 /** Parses a generation-tagged preview packet (`"PGEN"` + u64 LE + JPEG), or passes a raw JPEG
  *  through as generation 0 (used by headless visual fixtures). */
 export function decodePreviewPacket(raw: ArrayBuffer): PreviewPacket {

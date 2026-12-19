@@ -29,6 +29,7 @@
   import { cropEdit } from "./cropEdit.svelte";
   import { t } from "./i18n";
   import { holdRepeat } from "./holdRepeat";
+  import { getCachedNumberFormat } from "./perfCache";
   import { micAppName, micNotice, otherReadyPhones, statusInfo, type MicMeter } from "./status";
   import MicGlyph from "./MicGlyph.svelte";
   import Segmented from "./Segmented.svelte";
@@ -122,8 +123,8 @@
   const atZoom = (z: number) => Math.abs(snap.zoom / z - 1) < 0.04;
   // 1.948 is what "2x" gets on the step grid; show it as the 2,0x its button promises.
   const shownZoom = $derived(streaming ? (zoomPresets.find(atZoom) ?? snap.zoom) : 1);
-  const zoomFormat = $derived(new Intl.NumberFormat(snap.language, { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
-  const presetFormat = $derived(new Intl.NumberFormat(snap.language, { maximumFractionDigits: 1 }));
+  const zoomFormat = $derived(getCachedNumberFormat(snap.language, "zoom1", { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+  const presetFormat = $derived(getCachedNumberFormat(snap.language, "preset1", { maximumFractionDigits: 1 }));
 
   function lensLabel(c: CameraView, i: number) {
     const name =

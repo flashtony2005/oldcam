@@ -3,7 +3,7 @@
   // and only while the window is visible.
   import { onMount } from "svelte";
   import { Video, VideoOff, LoaderCircle, Crop as CropIcon, Pause, Play } from "@lucide/svelte";
-  import { subscribePreview, onPreviewClear, setPreviewActive, setPreviewWidth, setCropPreview, setVideoPaused } from "./api";
+  import { subscribeDirectPreview, onPreviewClear, setPreviewActive, setPreviewWidth, setCropPreview, setVideoPaused } from "./api";
   import type { Crop, CropAspect } from "./api";
   import type { Rotation } from "./cropGeometry";
   import CropOverlay from "./CropOverlay.svelte";
@@ -71,26 +71,19 @@
   }
 
   onMount(() => {
-    // A CPU-backed canvas: with GPU decoding of 40 JPEGs a second WebView2's GPU process holds
-    // about 500 MB more memory for nothing.
-    ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+    ctx = canvas.getContext("2d", { alpha: false })!;
     previewGate.advanceGen(previewGeneration);
-    const subscribed = subscribePreview(async ({ gen, jpeg }) => {
+    const subscribed = subscribeDirectPreview(({ gen, source, width, height }) => {
       const token = previewGate.begin(gen, cameraOn && !paused);
-      if (token === null) return; // drop rather than queue or decode while paused or stale
+      if (token === null) return;
       try {
-        const bitmap = await createImageBitmap(new Blob([jpeg], { type: "image/jpeg" }));
-        try {
-          if (!previewGate.finish(token, cameraOn && !paused)) return;
-          if (canvas.width !== bitmap.width || canvas.height !== bitmap.height) {
-            canvas.width = bitmap.width;
-            canvas.height = bitmap.height;
-          }
-          ctx!.drawImage(bitmap, 0, 0);
-          hasFrame = true;
-        } finally {
-          bitmap.close();
+        if (!previewGate.finish(token, cameraOn && !paused)) return;
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
         }
+        ctx!.drawImage(source, 0, 0);
+        hasFrame = true;
       } finally {
         previewGate.end();
       }
@@ -106,9 +99,11 @@
     const onVisibility = () => setPreviewActive(!document.hidden);
     document.addEventListener("visibilitychange", onVisibility);
 
-    // Ask for JPEGs as wide as the picture is on screen (it is letterboxed inside the canvas).
+    // Ask for frames as wide as the picture is on screen (it is letterboxed inside the canvas).
     let sentWidth = 0;
+    let measureRaf = 0;
     const measure = () => {
+      measureRaf = 0;
       const aspect = canvas.width / canvas.height || 16 / 9;
       const shown = Math.min(canvas.clientWidth, canvas.clientHeight * aspect) * devicePixelRatio;
       const width = Math.ceil(shown / 16) * 16;
@@ -117,7 +112,10 @@
         setPreviewWidth(width);
       }
     };
-    const sizer = new ResizeObserver(measure);
+    const scheduleMeasure = () => {
+      if (!measureRaf) measureRaf = requestAnimationFrame(measure);
+    };
+    const sizer = new ResizeObserver(scheduleMeasure);
     sizer.observe(canvas);
     // Moving to a monitor with other scaling keeps the CSS size but changes the pixels.
     let scale = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
@@ -125,15 +123,17 @@
       scale.removeEventListener("change", onScale);
       scale = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
       scale.addEventListener("change", onScale);
-      measure();
+      scheduleMeasure();
     };
     scale.addEventListener("change", onScale);
     return () => {
       previewGate.clear();
       ctx = null;
+      if (measureRaf) cancelAnimationFrame(measureRaf);
       sizer.disconnect();
       scale.removeEventListener("change", onScale);
       document.removeEventListener("visibilitychange", onVisibility);
+      subscribed.then((f) => f());
       unlisten.then((f) => f());
     };
   });

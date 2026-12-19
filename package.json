@@ -1,0 +1,14 @@
+{
+  "name": "oldcam",
+  "private": true,
+  "version": "0.5.0",
+  "type": "module",
+  "workspaces": [
+    "vendor/plugcam"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=vendor/plugcam",
+    "build": "npm run build --workspace=vendor/plugcam",
+    "lint": "npm run lint --workspace=vendor/plugcam"
+  }
+}

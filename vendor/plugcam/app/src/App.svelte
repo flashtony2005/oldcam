@@ -2,16 +2,27 @@
   import { onMount } from "svelte";
   import * as api from "./lib/api";
   import type { Snapshot, UpdateView } from "./lib/api";
-  import { setLanguage, setOs, t } from "./lib/i18n";
+  import { ensureLanguage, setLanguage, setOs, t } from "./lib/i18n";
   import { MIN_STEP_MS, SILENT_METER, stepMeter, type MeterState } from "./lib/mic-meter";
   import { gainDb, LOUD_GAIN_DB, micAppName, micLive, statusInfo, wifiLagMs, type MicMeter } from "./lib/status";
   import Controls from "./lib/Controls.svelte";
   import Preview from "./lib/Preview.svelte";
-  import Settings from "./lib/Settings.svelte";
-  import Phones from "./lib/Phones.svelte";
-  import Onboarding from "./lib/Onboarding.svelte";
-  import UpdateDialog from "./lib/UpdateDialog.svelte";
   import { releasesSince, type Release } from "./lib/releaseNotes";
+  import type SettingsType from "./lib/Settings.svelte";
+  import type PhonesType from "./lib/Phones.svelte";
+  import type OnboardingType from "./lib/Onboarding.svelte";
+  import type UpdateDialogType from "./lib/UpdateDialog.svelte";
+
+  let SettingsComp = $state<typeof SettingsType | null>(null);
+  let PhonesComp = $state<typeof PhonesType | null>(null);
+  let OnboardingComp = $state<typeof OnboardingType | null>(null);
+  let UpdateDialogComp = $state<typeof UpdateDialogType | null>(null);
+
+  const loadSettings = () => (SettingsComp ? Promise.resolve(SettingsComp) : import("./lib/Settings.svelte").then((m) => (SettingsComp = m.default)));
+  const loadPhones = () => (PhonesComp ? Promise.resolve(PhonesComp) : import("./lib/Phones.svelte").then((m) => (PhonesComp = m.default)));
+  const loadOnboarding = () => (OnboardingComp ? Promise.resolve(OnboardingComp) : import("./lib/Onboarding.svelte").then((m) => (OnboardingComp = m.default)));
+  const loadUpdateDialog = () =>
+    UpdateDialogComp ? Promise.resolve(UpdateDialogComp) : import("./lib/UpdateDialog.svelte").then((m) => (UpdateDialogComp = m.default));
 
   let snap = $state<Snapshot | null>(null);
   let screen = $state<"main" | "settings" | "phones" | "wizard">("main");
@@ -19,30 +30,60 @@
   let highSpeedFocus = $state(false);
   let dialog = $state<{ mode: "update" } | { mode: "whatsNew"; releases: Release[] } | null>(null);
 
-  function apply(s: Snapshot) {
+  let applySeq = 0;
+  async function apply(s: Snapshot) {
+    const seq = ++applySeq;
+    await ensureLanguage(s.language);
+    if (seq !== applySeq) return;
     setLanguage(s.language);
     setOs(s.os);
     document.documentElement.classList.toggle("mica", s.mica);
-    if (!snap) firstSnapshot(s);
+    if (!snap) await firstSnapshot(s);
+    if (seq !== applySeq) return;
     snap = s;
   }
 
-  function firstSnapshot(s: Snapshot) {
-    if (!s.settings.onboardingDone) screen = "wizard";
+  async function firstSnapshot(s: Snapshot) {
+    if (!s.settings.onboardingDone) {
+      await loadOnboarding();
+      screen = "wizard";
+    }
     const seen = s.settings.lastSeenVersion;
     if (seen === __APP_VERSION__) return;
     // A fresh install has nothing to compare with; an update shows what changed since.
     if (seen) {
-      const releases = releasesSince(seen, __APP_VERSION__, s.language);
+      const [releases] = await Promise.all([releasesSince(seen, __APP_VERSION__, s.language), loadUpdateDialog()]);
       if (releases.length) dialog = { mode: "whatsNew", releases };
     }
     api.updateSettings({ lastSeenVersion: __APP_VERSION__ });
   }
 
-  function showWhatsNew() {
+  async function openSettings(focusHighSpeed: boolean) {
+    highSpeedFocus = focusHighSpeed;
+    await loadSettings();
+    screen = "settings";
+  }
+
+  async function openPhones() {
+    await loadPhones();
+    screen = "phones";
+  }
+
+  async function openWizard() {
+    await loadOnboarding();
+    screen = "wizard";
+  }
+
+  async function openUpdateDialog() {
+    await loadUpdateDialog();
+    dialog = { mode: "update" };
+  }
+
+  async function showWhatsNew() {
     if (!snap) return;
-    const releases = releasesSince("0.0.0", __APP_VERSION__, snap.language).slice(0, 5);
-    dialog = { mode: "whatsNew", releases };
+    const lang = snap.language;
+    const [releases] = await Promise.all([releasesSince("0.0.0", __APP_VERSION__, lang), loadUpdateDialog()]);
+    dialog = { mode: "whatsNew", releases: releases.slice(0, 5) };
   }
 
   onMount(() => {
@@ -145,8 +186,8 @@
 
 {#if snap}
   {#key snap.language}
-    {#if screen === "wizard"}
-      <Onboarding {snap} ondone={() => (screen = "main")} />
+    {#if screen === "wizard" && OnboardingComp}
+      <OnboardingComp {snap} ondone={() => (screen = "main")} />
     {:else}
       <main class="layout">
         <div class="video" style:--frame-aspect="{snap.settings.vcamWidth} / {snap.settings.vcamHeight}"
@@ -170,39 +211,33 @@
           <p class="apps">{appsLine(snap)}</p>
         </div>
         <aside>
-          {#if screen === "settings"}
-            <Settings
+          {#if screen === "settings" && SettingsComp}
+            <SettingsComp
               {snap}
               {update}
               {meter}
               focusHighSpeed={highSpeedFocus}
               onback={() => (screen = "main")}
-              onwizard={() => (screen = "wizard")}
-              onupdate={() => (dialog = { mode: "update" })}
+              onwizard={openWizard}
+              onupdate={openUpdateDialog}
               onwhatsnew={showWhatsNew} />
-          {:else if screen === "phones"}
-            <Phones {snap} onback={() => (screen = "main")} />
+          {:else if screen === "phones" && PhonesComp}
+            <PhonesComp {snap} onback={() => (screen = "main")} />
           {:else}
             <Controls
               {snap}
               {update}
               meter={shownMeter}
-              onsettings={() => {
-                highSpeedFocus = false;
-                screen = "settings";
-              }}
-              onhighspeed={() => {
-                highSpeedFocus = true;
-                screen = "settings";
-              }}
-              onphones={() => (screen = "phones")}
-              onupdate={() => (dialog = { mode: "update" })} />
+              onsettings={() => openSettings(false)}
+              onhighspeed={() => openSettings(true)}
+              onphones={openPhones}
+              onupdate={openUpdateDialog} />
           {/if}
         </aside>
       </main>
     {/if}
-    {#if dialog}
-      <UpdateDialog
+    {#if dialog && UpdateDialogComp}
+      <UpdateDialogComp
         mode={dialog.mode}
         {update}
         releases={dialog.mode === "whatsNew" ? dialog.releases : []}

@@ -3,35 +3,26 @@
 
 import type { Os } from "./api";
 import en, { type Key, type Messages } from "./locales/en";
-import ru from "./locales/ru";
-import uk from "./locales/uk";
-import de from "./locales/de";
-import fr from "./locales/fr";
-import es from "./locales/es";
-import ptBR from "./locales/pt-BR";
-import it from "./locales/it";
-import pl from "./locales/pl";
-import tr from "./locales/tr";
-import zhCN from "./locales/zh-CN";
-import ja from "./locales/ja";
-import ko from "./locales/ko";
 
 /** Same codes and order as `SUPPORTED_LANGUAGES` in src-tauri/src/app/i18n.rs. */
-export const LANGUAGES: { code: string; name: string; messages: Messages }[] = [
-  { code: "en", name: "English", messages: en },
-  { code: "de", name: "Deutsch", messages: de },
-  { code: "es", name: "Español", messages: es },
-  { code: "fr", name: "Français", messages: fr },
-  { code: "it", name: "Italiano", messages: it },
-  { code: "pl", name: "Polski", messages: pl },
-  { code: "pt-BR", name: "Português (Brasil)", messages: ptBR },
-  { code: "tr", name: "Türkçe", messages: tr },
-  { code: "uk", name: "Українська", messages: uk },
-  { code: "ru", name: "Русский", messages: ru },
-  { code: "ja", name: "日本語", messages: ja },
-  { code: "ko", name: "한국어", messages: ko },
-  { code: "zh-CN", name: "简体中文", messages: zhCN },
+export const LANGUAGES: { code: string; name: string; load: () => Promise<Messages> }[] = [
+  { code: "en", name: "English", load: async () => en },
+  { code: "de", name: "Deutsch", load: () => import("./locales/de").then((m) => m.default) },
+  { code: "es", name: "Español", load: () => import("./locales/es").then((m) => m.default) },
+  { code: "fr", name: "Français", load: () => import("./locales/fr").then((m) => m.default) },
+  { code: "it", name: "Italiano", load: () => import("./locales/it").then((m) => m.default) },
+  { code: "pl", name: "Polski", load: () => import("./locales/pl").then((m) => m.default) },
+  { code: "pt-BR", name: "Português (Brasil)", load: () => import("./locales/pt-BR").then((m) => m.default) },
+  { code: "tr", name: "Türkçe", load: () => import("./locales/tr").then((m) => m.default) },
+  { code: "uk", name: "Українська", load: () => import("./locales/uk").then((m) => m.default) },
+  { code: "ru", name: "Русский", load: () => import("./locales/ru").then((m) => m.default) },
+  { code: "ja", name: "日本語", load: () => import("./locales/ja").then((m) => m.default) },
+  { code: "ko", name: "한국어", load: () => import("./locales/ko").then((m) => m.default) },
+  { code: "zh-CN", name: "简体中文", load: () => import("./locales/zh-CN").then((m) => m.default) },
 ];
+
+const loaded = new Map<string, Messages>([["en", en]]);
+const inflight = new Map<string, Promise<Messages>>();
 
 let dict: Messages = en;
 let os: Os = "windows";
@@ -53,10 +44,29 @@ export function setOs(code: Os) {
   os = code;
 }
 
+export async function ensureLanguage(code: string): Promise<string> {
+  const lang = LANGUAGES.find((l) => l.code === code) ?? LANGUAGES[0];
+  if (!loaded.has(lang.code)) {
+    let pending = inflight.get(lang.code);
+    if (!pending) {
+      pending = lang.load().then((msgs) => {
+        loaded.set(lang.code, msgs);
+        inflight.delete(lang.code);
+        return msgs;
+      });
+      inflight.set(lang.code, pending);
+    }
+    await pending;
+  }
+  return lang.code;
+}
+
 export function setLanguage(code: string) {
   const lang = LANGUAGES.find((l) => l.code === code) ?? LANGUAGES[0];
-  dict = lang.messages;
-  document.documentElement.lang = lang.code;
+  dict = loaded.get(lang.code) ?? en;
+  if (typeof document !== "undefined") {
+    document.documentElement.lang = lang.code;
+  }
 }
 
 /** For keys built at run time, e.g. from an error code. */

@@ -133,15 +133,28 @@ impl PreviewSlot {
     }
 }
 
+pub const PREVIEW_PACKET_MAGIC: [u8; 4] = *b"PGEN";
+
+/// Prefixes a preview JPEG with its monotonic slot generation so the window can drop a
+/// pre-pause frame delayed across Tauri's async raw channel.
+pub fn frame_preview_packet(generation: u64, jpeg: &[u8]) -> Vec<u8> {
+    let mut packet = Vec::with_capacity(PREVIEW_PACKET_MAGIC.len() + size_of::<u64>() + jpeg.len());
+    packet.extend_from_slice(&PREVIEW_PACKET_MAGIC);
+    packet.extend_from_slice(&generation.to_le_bytes());
+    packet.extend_from_slice(jpeg);
+    packet
+}
+
 pub struct PreviewEncoder {
     max_width: u32,
     resizer: Resizer,
     scaled: Vec<u8>,
+    jpeg: Vec<u8>,
 }
 
 impl PreviewEncoder {
     pub fn new(max_width: u32) -> Self {
-        Self { max_width, resizer: Resizer::new(), scaled: Vec::new() }
+        Self { max_width, resizer: Resizer::new(), scaled: Vec::new(), jpeg: Vec::new() }
     }
 
     pub fn set_max_width(&mut self, max_width: u32) {
@@ -150,11 +163,11 @@ impl PreviewEncoder {
 
     pub fn release(&mut self) {
         self.scaled = Vec::new();
+        self.jpeg = Vec::new();
         self.resizer.reset_internal_buffers();
     }
 
-    /// Scales a BGR frame down to `max_width` (keeping the aspect ratio) and encodes it as JPEG.
-    pub fn encode(&mut self, bgr: &[u8], width: u32, height: u32) -> Result<Vec<u8>, String> {
+    fn encode_scaled_into_scratch(&mut self, bgr: &[u8], width: u32, height: u32) -> Result<(), String> {
         let (w, h) = if width > self.max_width {
             (self.max_width, (height as u64 * self.max_width as u64 / width as u64).max(1) as u32)
         } else {
@@ -170,11 +183,22 @@ impl PreviewEncoder {
             self.resizer.resize_typed(&src, &mut dst, &options).map_err(|e| e.to_string())?;
             &self.scaled
         };
-        let mut jpeg = Vec::with_capacity(64 * 1024);
-        jpeg_encoder::Encoder::new(&mut jpeg, 75)
+        self.jpeg.clear();
+        jpeg_encoder::Encoder::new(&mut self.jpeg, 75)
             .encode(pixels, w as u16, h as u16, jpeg_encoder::ColorType::Bgr)
-            .map_err(|e| e.to_string())?;
-        Ok(jpeg)
+            .map_err(|e| e.to_string())
+    }
+
+    /// Scales a BGR frame down to `max_width` (keeping the aspect ratio) and encodes it as JPEG.
+    pub fn encode(&mut self, bgr: &[u8], width: u32, height: u32) -> Result<Vec<u8>, String> {
+        self.encode_scaled_into_scratch(bgr, width, height)?;
+        Ok(self.jpeg.clone())
+    }
+
+    /// Encodes a preview frame and wraps it into a `PGEN` packet in one exact-sized allocation.
+    pub fn encode_packet(&mut self, bgr: &[u8], width: u32, height: u32, generation: u64) -> Result<Vec<u8>, String> {
+        self.encode_scaled_into_scratch(bgr, width, height)?;
+        Ok(frame_preview_packet(generation, &self.jpeg))
     }
 }
 

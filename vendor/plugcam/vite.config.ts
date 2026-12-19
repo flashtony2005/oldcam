@@ -7,8 +7,6 @@ export default defineConfig({
   root: "app",
   plugins: [svelte({ preprocess: vitePreprocess() })],
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
-  clearScreen: false,
-  // IPv4 explicitly: Node resolves "localhost" to ::1, Tauri checks 127.0.0.1.
-  server: { host: "127.0.0.1", port: 1420, strictPort: true },
+  server: { host: "0.0.0.0", port: 3000, strictPort: true, allowedHosts: true },
   build: { outDir: "../dist", emptyOutDir: true, target: "chrome120" },
 });

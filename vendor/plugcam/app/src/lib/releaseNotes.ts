@@ -4,9 +4,9 @@
 // A notes file is Markdown in English, optionally followed by `---` and translations that start
 // with a `<!-- lang: ru -->` line. A "## Install" section is left out: it is for the download page.
 
-const files = import.meta.glob("../../../docs/releases/v*.md", { query: "?raw", import: "default", eager: true }) as Record<
+const files = import.meta.glob("../../../docs/releases/v*.md", { query: "?raw", import: "default" }) as Record<
   string,
-  string
+  () => Promise<string>
 >;
 
 export interface Release {
@@ -45,10 +45,11 @@ export function notesFor(markdown: string, language: string): string {
 }
 
 /** Releases newer than `since` and up to `current`, newest first. */
-export function releasesSince(since: string, current: string, language: string): Release[] {
-  return Object.entries(files)
-    .map(([path, text]) => ({ version: path.match(/v([\d.]+[^/]*)\.md$/)![1], text }))
+export async function releasesSince(since: string, current: string, language: string): Promise<Release[]> {
+  const matching = Object.entries(files)
+    .map(([path, load]) => ({ version: path.match(/v([\d.]+[^/]*)\.md$/)![1], load }))
     .filter((r) => compareVersions(r.version, since) > 0 && compareVersions(r.version, current) <= 0)
-    .sort((a, b) => compareVersions(b.version, a.version))
-    .map((r) => ({ version: r.version, notes: notesFor(r.text, language) }));
+    .sort((a, b) => compareVersions(b.version, a.version));
+  const texts = await Promise.all(matching.map((r) => r.load()));
+  return matching.map((r, i) => ({ version: r.version, notes: notesFor(texts[i], language) }));
 }

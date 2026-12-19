@@ -379,17 +379,48 @@ pub(crate) fn shown_picture((w, h): (u32, u32), rotation: u16) -> (u32, u32) {
 const SLATE_BACKGROUND: u8 = 0x2A;
 const SLATE_GLYPH: u8 = 0x70;
 
-/// Fills a BGR24 frame with a calm neutral gray and a muted "camera off" glyph in the middle:
-/// a camera body and lens struck through by a slash. No text and no branding, so any app can
-/// show it as is. Every pixel stays gray (`B == G == R`).
-pub(crate) fn paint_slate(out: &mut [u8], w: u32, h: u32) {
+const fn make_dim_bgr_lut() -> [u8; 256] {
+    let mut lut = [0u8; 256];
+    let mut i = 0usize;
+    while i < 256 {
+        lut[i] = (i / 3) as u8;
+        i += 1;
+    }
+    lut
+}
+
+const fn make_dim_y_lut() -> [u8; 256] {
+    let mut lut = [0u8; 256];
+    let mut i = 0usize;
+    while i < 256 {
+        let delta = if i > 16 { (i - 16) / 3 } else { 0 };
+        lut[i] = (16 + delta) as u8;
+        i += 1;
+    }
+    lut
+}
+
+const fn make_dim_uv_lut() -> [u8; 256] {
+    let mut lut = [0u8; 256];
+    let mut i = 0isize;
+    while i < 256 {
+        lut[i as usize] = (128 + (i - 128) / 3) as u8;
+        i += 1;
+    }
+    lut
+}
+
+const DIM_BGR_LUT: [u8; 256] = make_dim_bgr_lut();
+const DIM_Y_LUT: [u8; 256] = make_dim_y_lut();
+const DIM_UV_LUT: [u8; 256] = make_dim_uv_lut();
+
+fn paint_slate_levels(w: u32, h: u32, mut put: impl FnMut(usize, u8)) {
     type P = (f32, f32);
     let dot = |a: P, b: P| a.0 * b.0 + a.1 * b.1;
     let sub = |a: P, b: P| (a.0 - b.0, a.1 - b.1);
     let len = |a: P| a.0.hypot(a.1);
     let coverage = |signed_distance: f32| (0.5 - signed_distance).clamp(0.0, 1.0);
 
-    out.fill(SLATE_BACKGROUND);
     let s = w.min(h) as f32 * 0.2;
     let (cx, cy) = (w as f32 / 2.0, h as f32 / 2.0);
     let reach = s * 0.8;
@@ -399,36 +430,54 @@ pub(crate) fn paint_slate(out: &mut [u8], w: u32, h: u32) {
     let (body_center, body_half, body_radius) = ((-0.15 * s, 0.0), (0.42 * s, 0.30 * s), 0.09 * s);
     let lens = [(0.31 * s, 0.0), (0.57 * s, -0.20 * s), (0.57 * s, 0.20 * s)];
     let lens_middle = ((lens[0].0 + lens[1].0 + lens[2].0) / 3.0, 0.0);
+    // Precompute the lens triangle edge normals outside the pixel loop.
+    let lens_edges: [(P, P); 3] = std::array::from_fn(|i| {
+        let (a, b) = (lens[i], lens[(i + 1) % 3]);
+        let edge = sub(b, a);
+        let edge_len = len(edge);
+        let normal = (edge.1 / edge_len, -edge.0 / edge_len);
+        let outward = if dot(normal, sub(lens_middle, a)) > 0.0 { -1.0 } else { 1.0 };
+        (a, (normal.0 * outward, normal.1 * outward))
+    });
     let (slash_from, slash_to) = ((-0.5 * s, -0.5 * s), (0.5 * s, 0.5 * s));
+    let along = sub(slash_to, slash_from);
+    let inv_along_sq = 1.0 / dot(along, along);
     let slash_half = (0.04 * s).max(0.75);
     let gap_half = slash_half + (0.05 * s).max(1.0);
+    let delta_max = f32::from(SLATE_GLYPH - SLATE_BACKGROUND);
 
     for y in range(cy, h) {
+        let py = y as f32 + 0.5 - cy;
+        let row_base = y as usize * w as usize;
         for x in range(cx, w) {
-            let p = (x as f32 + 0.5 - cx, y as f32 + 0.5 - cy);
+            let p = (x as f32 + 0.5 - cx, py);
             let q = sub(p, body_center);
             let q = (q.0.abs() - body_half.0 + body_radius, q.1.abs() - body_half.1 + body_radius);
             let body = len((q.0.max(0.0), q.1.max(0.0))) + q.0.max(q.1).min(0.0) - body_radius;
-            let lens_distance = (0..3)
-                .map(|i| {
-                    let (a, b) = (lens[i], lens[(i + 1) % 3]);
-                    let edge = sub(b, a);
-                    let normal = (edge.1 / len(edge), -edge.0 / len(edge));
-                    let outward = if dot(normal, sub(lens_middle, a)) > 0.0 { -1.0 } else { 1.0 };
-                    outward * dot(normal, sub(p, a))
-                })
+            let lens_distance = lens_edges
+                .iter()
+                .map(|&(a, outward_normal)| dot(outward_normal, sub(p, a)))
                 .fold(f32::MIN, f32::max);
 
-            let along = sub(slash_to, slash_from);
-            let t = (dot(sub(p, slash_from), along) / dot(along, along)).clamp(0.0, 1.0);
+            let t = (dot(sub(p, slash_from), along) * inv_along_sq).clamp(0.0, 1.0);
             let slash = len(sub(p, (slash_from.0 + along.0 * t, slash_from.1 + along.1 * t)));
 
             let camera = coverage(body.min(lens_distance)) * (1.0 - coverage(slash - gap_half));
-            let level = f32::from(SLATE_GLYPH - SLATE_BACKGROUND) * camera.max(coverage(slash - slash_half));
-            let i = (y as usize * w as usize + x as usize) * 3;
-            out[i..i + 3].fill(SLATE_BACKGROUND + level.round() as u8);
+            let level = (delta_max * camera.max(coverage(slash - slash_half))).round() as u8;
+            put(row_base + x as usize, level);
         }
     }
+}
+
+/// Fills a BGR24 frame with a calm neutral gray and a muted "camera off" glyph in the middle:
+/// a camera body and lens struck through by a slash. No text and no branding, so any app can
+/// show it as is. Every pixel stays gray (`B == G == R`).
+pub(crate) fn paint_slate(out: &mut [u8], w: u32, h: u32) {
+    out.fill(SLATE_BACKGROUND);
+    paint_slate_levels(w, h, |idx, level| {
+        let i = idx * 3;
+        out[i..i + 3].fill(SLATE_BACKGROUND + level);
+    });
 }
 
 pub fn slate(shape: FrameShape) -> Vec<u8> {
@@ -438,15 +487,13 @@ pub fn slate(shape: FrameShape) -> Vec<u8> {
         return out;
     }
     assert!(shape.width.is_multiple_of(2) && shape.height.is_multiple_of(2), "NV12 frames must have even dimensions");
-    let mut bgr = vec![0; PixelFormat::Bgr24.frame_len(shape.width, shape.height)];
-    paint_slate(&mut bgr, shape.width, shape.height);
     let y_len = shape.width as usize * shape.height as usize;
     let mut out = vec![0; PixelFormat::Nv12.frame_len(shape.width, shape.height)];
-    for (i, pixel) in bgr.as_chunks::<3>().0.iter().enumerate() {
-        let level = pixel[0].saturating_sub(SLATE_BACKGROUND);
-        out[i] = NV12_SLATE_Y.saturating_add(((u16::from(level) * u16::from(NV12_GLYPH_Y - NV12_SLATE_Y)) / u16::from(SLATE_GLYPH - SLATE_BACKGROUND)) as u8);
-    }
+    out[..y_len].fill(NV12_SLATE_Y);
     out[y_len..].fill(128);
+    paint_slate_levels(shape.width, shape.height, |idx, level| {
+        out[idx] = NV12_SLATE_Y.saturating_add(((u16::from(level) * u16::from(NV12_GLYPH_Y - NV12_SLATE_Y)) / u16::from(SLATE_GLYPH - SLATE_BACKGROUND)) as u8);
+    });
     out
 }
 
@@ -460,6 +507,8 @@ pub struct FrameConverter {
     placement: Option<Placement>,
     /// Whether `out` currently holds the neutral pause slate (cleared by `convert` and `dim`).
     holds_slate: bool,
+    /// Cached neutral pause slate for the current output shape so repeat pauses avoid allocations.
+    cached_slate: Option<(FrameShape, Vec<u8>)>,
     color: ColorAdjust,
     crop: Crop,
     luts: Option<ColorLuts>,
@@ -502,6 +551,7 @@ impl FrameConverter {
             rotation: 0,
             placement: None,
             holds_slate: false,
+            cached_slate: None,
             color: ColorAdjust::default(),
             crop: Crop::default(),
             luts: None,
@@ -537,6 +587,9 @@ impl FrameConverter {
         self.out = black_frame(shape);
         self.placement = None;
         self.holds_slate = false;
+        if self.cached_slate.as_ref().is_some_and(|(s, _)| *s != shape) {
+            self.cached_slate = None;
+        }
     }
 
     pub fn set_mirror(&mut self, mirror: bool) {
@@ -646,14 +699,17 @@ impl FrameConverter {
     pub fn dim(&mut self) -> &[u8] {
         self.holds_slate = false;
         if self.format == PixelFormat::Bgr24 {
-            self.out.iter_mut().for_each(|p| *p /= 3);
+            for p in &mut self.out {
+                *p = DIM_BGR_LUT[*p as usize];
+            }
         } else {
             let y_len = self.out_width as usize * self.out_height as usize;
-            for y in &mut self.out[..y_len] {
-                *y = 16 + y.saturating_sub(16) / 3;
+            let (y_plane, uv_plane) = self.out.split_at_mut(y_len);
+            for y in y_plane {
+                *y = DIM_Y_LUT[*y as usize];
             }
-            for c in &mut self.out[y_len..] {
-                *c = (128 + (i16::from(*c) - 128) / 3) as u8;
+            for c in uv_plane {
+                *c = DIM_UV_LUT[*c as usize];
             }
         }
         &self.out
@@ -663,7 +719,13 @@ impl FrameConverter {
     /// next `convert` repaints the bars, so no slate pixel survives around a resumed picture.
     pub fn show_slate(&mut self) -> &[u8] {
         if !self.holds_slate {
-            self.out = slate(self.shape());
+            let shape = self.shape();
+            if self.cached_slate.as_ref().is_none_or(|(s, _)| *s != shape) {
+                self.cached_slate = Some((shape, slate(shape)));
+            }
+            let (_, cached) = self.cached_slate.as_ref().unwrap();
+            self.out.resize(cached.len(), 0);
+            self.out.copy_from_slice(cached);
             self.placement = None;
             self.holds_slate = true;
         }

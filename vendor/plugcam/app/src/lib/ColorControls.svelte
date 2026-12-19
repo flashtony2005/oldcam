@@ -5,6 +5,7 @@
   import type { ColorAdjust } from "./api";
   import { t } from "./i18n";
   import type { Key } from "./locales/en";
+  import { getCachedNumberFormat } from "./perfCache";
 
   let { value, language, disabled }: { value: ColorAdjust; language: string; disabled: boolean } = $props();
 
@@ -30,7 +31,7 @@
   // Off, the sliders fold away and keep the "Adjusted" note.
   const expanded = $derived(open && !disabled);
   const adjusted = $derived(SLIDERS.some((s) => local[s.key] !== 0));
-  const format = $derived(new Intl.NumberFormat(language, { signDisplay: "exceptZero" }));
+  const format = $derived(getCachedNumberFormat(language, "signed", { signDisplay: "exceptZero" }));
 
   // Every change is saved; while one is on its way only the latest waits behind it.
   async function set(next: ColorAdjust) {
